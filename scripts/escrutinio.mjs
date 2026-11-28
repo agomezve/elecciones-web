@@ -4,8 +4,9 @@
 //   node scripts/escrutinio.mjs --prueba 37 --salida dist/escrutinio-prueba.json
 //   → abre /resultados-29n?prueba en `npm run preview`.
 //
-// La noche del 29-N (fuente oficial de Interior; el adaptador se conecta cuando se publique su formato):
-//   node scripts/escrutinio.mjs --fuente <url> --salida public/escrutinio.json --bucle 120 --publicar
+// La noche del 29-N (fuente oficial de Interior, adaptador en scripts/escrutinio/interior.mjs):
+//   node scripts/escrutinio.mjs --fuente https://resultados.29neleccionesgenerales.es --salida public/escrutinio.json --bucle 120 --publicar
+//   --anterior: lee de la misma API los resultados de 2023 (para probar el adaptador antes de la noche).
 //   --bucle N: repite cada N segundos. --publicar: commit y push solo de ese archivo; el push despliega la web
 //   (~45 s) y GitHub Pages purga su caché en cada despliegue (raw.githubusercontent no: hasta 5 min de retraso).
 import { execFileSync } from 'node:child_process';
@@ -21,6 +22,7 @@ const { values: args } = parseArgs({
     salida: { type: 'string', default: 'dist/escrutinio-prueba.json' },
     bucle: { type: 'string' },
     publicar: { type: 'boolean', default: false },
+    anterior: { type: 'boolean', default: false },
   },
 });
 
@@ -29,13 +31,13 @@ const PROVINCIAS = JSON.parse(readFileSync(new URL('../src/data/provincias.json'
 // Siglas de 2023 → partido de la web (mismo criterio que SIGLAS_2023 en src/lib/partidos.ts; Frente Amplio = Sumar).
 const FAMILIAS_2023 = {
   pp: ['PP'],
-  psoe: ['PSOE', 'PSC–PSOE', 'PSdeG–PSOE', 'PSE–EE (PSOE)', 'PSIB–PSOE', 'PSN–PSOE'],
+  psoe: ['PSOE', 'PSC', 'PSC–PSOE', 'PSdeG–PSOE', 'PSE–EE (PSOE)', 'PSIB–PSOE', 'PSN–PSOE'],
   vox: ['Vox'],
-  'frente-amplio': ['Sumar', 'Sumar–Compromís', 'Sumar–ECP', 'Sumar Aragón', 'Més–MxMe–Sumar'],
+  'frente-amplio': ['Sumar', 'Sumar–Compromís', 'Sumar–ECP', 'Sumar Aragón', 'Més–MxMe–Sumar', 'MÉS PER MALLORCA-MÉS PER MENORCA-SUMAR'],
   erc: ['ERC'],
-  junts: ['Junts'],
+  junts: ['Junts', 'JxCAT - JUNTS'],
   'eh-bildu': ['EH Bildu'],
-  pnv: ['EAJ/PNV'],
+  pnv: ['EAJ/PNV', 'EAJ-PNV'],
   bng: ['BNG'],
   'coalicion-canaria': ['CCa'],
   'upn-pp': ['UPN'],
@@ -77,7 +79,7 @@ function normalizar(crudo, { prueba, fuente }) {
     const d = crudo[p.slug];
     if (!d) continue;
     const val = d.partidos.reduce((s, x) => s + x.votos, 0) + d.blancos;
-    const filas = d.partidos.map((x) => ({ id: familiaDe(x.siglas, p) ?? `otros:${x.siglas}`, siglas: x.siglas, votos: x.votos, escanos: x.escanos }));
+    const filas = d.partidos.map((x) => ({ id: familiaDe(x.siglas, p) ?? x.familia ?? `otros:${x.siglas}`, siglas: x.siglas, votos: x.votos, escanos: x.escanos }));
     const reparto = filas.every((x) => typeof x.escanos === 'number') ? null : dhondt(filas, p.escanos, val);
     const partidos = filas
       .map((x) => ({ ...x, escanos: reparto ? reparto[x.id] : x.escanos, pct: val ? r1((100 * x.votos) / val) : 0 }))
@@ -146,8 +148,8 @@ async function unaVez() {
       fuente: { nombre: 'Prueba con los resultados de 2023 (Ministerio del Interior)', url: 'https://infoelectoral.interior.gob.es' },
     });
   } else if (args.fuente) {
-    datos = normalizar(await leerInterior(args.fuente, PROVINCIAS), {
-      prueba: false,
+    datos = normalizar(await leerInterior(args.fuente, PROVINCIAS, { anterior: args.anterior }), {
+      prueba: args.anterior,
       fuente: { nombre: 'Ministerio del Interior, resultados provisionales', url: args.fuente },
     });
   } else {

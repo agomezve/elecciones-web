@@ -45,7 +45,7 @@ function escanos2023(x: { id?: string; siglas: string }): number | null {
 }
 const ant = Object.fromEntries((hay ? d.partidos : []).map((x: any) => [`${x.id ?? ''}|${x.siglas}`, escanos2023(x)]));
 
-const filas = hay ? d.partidos.filter((x: any) => x.escanos > 0 || x.pct >= 1) : [];
+const filas = hay ? d.partidos : [];
 const conEscano = hay ? d.partidos.filter((x: any) => x.escanos > 0) : [];
 const reparto = conEscano.map((x: any) => `${x.siglas} ${x.escanos}`).join(', ');
 const primero = hay ? d.partidos[0] : null;
@@ -212,7 +212,7 @@ const preguntas = [
       $('[data-nulos]').textContent = nf.format(d.nulos ?? 0);
       const tb = $('[data-tabla]');
       tb.replaceChildren();
-      d.partidos.filter((x) => x.escanos > 0 || x.pct >= 1).forEach((x) => {
+      d.partidos.forEach((x) => {
         const tr = document.createElement('tr');
         const c = td(tr, '', 'font-semibold');
         const caja = document.createElement('span');

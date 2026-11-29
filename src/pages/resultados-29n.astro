@@ -16,7 +16,7 @@ import { PARTIDOS } from '../lib/partidos';
 import { existsSync, readFileSync } from 'node:fs';
 
 const CIERRE = '2026-11-29T20:00:00+01:00';
-const partidos = Object.fromEntries(PARTIDOS.map((p) => [p.slug, { siglas: p.siglas, color: p.color, escanos2023: p.r2023?.escanos ?? null }]));
+const partidos = Object.fromEntries(PARTIDOS.map((p) => [p.slug, { siglas: p.siglas, color: p.color, escanos2023: p.r2023?.escanos ?? null, votos2023: p.r2023?.votos ?? null }]));
 const provincias = Object.fromEntries(PROVINCIAS.map((p) => [p.slug, { nombre: p.nombre, escanos: p.escanos }]));
 
 // El bucle de scripts/escrutinio.mjs hace push de public/escrutinio.json y cada push recompila la web: así el último
@@ -29,7 +29,9 @@ const pc = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 
 const nombreDe = (x: { id: string; siglas: string }) => partidos[x.id]?.siglas ?? x.siglas;
 const colorDe = (x: { id: string }) => partidos[x.id]?.color ?? '#94a3b8';
 const horaDe = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-const filasTotal = hay ? inicial.total.partidos.filter((x: any) => x.escanos > 0 || x.pct >= 1) : [];
+const principal = (x: any) => x.escanos > 0 || x.pct >= 1;
+const filasTotal = hay ? inicial.total.partidos : [];
+const nExtra = filasTotal.filter((x: any) => !principal(x)).length;
 const conEscano = hay ? inicial.total.partidos.filter((x: any) => x.escanos > 0) : [];
 const resumenTotal = conEscano.map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ');
 const filasProv = hay
@@ -109,7 +111,7 @@ const preguntas = [
             <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="hidden text-right sm:table-cell">Votos</th><th class="text-right">%</th></tr></thead>
             <tbody data-tabla>
               {filasTotal.map((x: any) => (
-                <tr>
+                <tr class:list={[{ hidden: !principal(x) }]} data-extra={principal(x) ? undefined : ''}>
                   <td class="font-semibold"><span class="flex items-center gap-2"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(x)}`}></span><span class="min-w-0"><span class="block [overflow-wrap:anywhere]">{nombreDe(x)}</span><span class="block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{nf.format(x.votos)} votos</span></span></span></td>
                   <td class="text-right text-base font-black tabular-nums sm:text-lg">{x.escanos}</td>
                   <td class="hidden text-right tabular-nums text-slate-500 sm:table-cell">{partidos[x.id]?.escanos2023 ?? '–'}</td>
@@ -119,6 +121,7 @@ const preguntas = [
               ))}
             </tbody>
           </table>
+          <button type="button" data-ver-todos class:list={["w-full border-t border-slate-200 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50", { hidden: nExtra === 0 }]}>Ver los {filasTotal.length} partidos (también los que no llegan al 1 %)</button>
         </div>
       </div>
       {hay && (
@@ -126,6 +129,17 @@ const preguntas = [
           Con el <strong>{pc(inicial.escrutado)}</strong> escrutado ({horaDe(inicial.actualizado)}), el reparto provisional del Congreso es: {resumenTotal}. Participación: {inicial.participacion != null ? pc(inicial.participacion) : '–'}.
         </p>
       )}
+      <section class="tarjeta" data-comparador id="comparar">
+        <h2 class="text-xl font-bold">Compara dos partidos</h2>
+        <p class="mt-1 text-sm text-slate-600">Elige dos candidaturas: votos, porcentaje, escaños, comparación con 2023 y provincia a provincia. Se actualiza con cada dato de Interior.</p>
+        <div class="mt-4 grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-4">
+          <label class="min-w-0 text-sm font-semibold text-slate-700">Partido A<select class="entrada mt-1 block w-full" data-cmp-a></select></label>
+          <span class="pb-2 text-sm font-black text-slate-400">vs</span>
+          <label class="min-w-0 text-sm font-semibold text-slate-700">Partido B<select class="entrada mt-1 block w-full" data-cmp-b></select></label>
+        </div>
+        <div class="mt-6" data-cmp-resultado></div>
+      </section>
+
       <section class="tarjeta" data-sumador>
         <h2 class="text-xl font-bold">Calculadora de pactos en directo</h2>
         <p class="mt-1 text-sm text-slate-600">Toca los partidos para sumar sus escaños. Se actualiza con cada dato de Interior y tu selección se mantiene.</p>
@@ -308,7 +322,7 @@ const preguntas = [
       return;
     }
     $('[data-prov-resumen]').textContent = `${info.nombre} elige ${info.escanos} ${info.escanos === 1 ? 'diputado' : 'diputados'}. Escrutado: ${pc(p.escrutado)}${p.participacion != null ? ` · participación: ${pc(p.participacion)}` : ''}.`;
-    p.partidos.slice(0, 12).forEach((x) => tb.appendChild(filaPartido(x, false)));
+    p.partidos.forEach((x) => tb.appendChild(filaPartido(x, false)));
   }
 
   function pinta(d) {
@@ -328,7 +342,17 @@ const preguntas = [
     hemiciclo($('[data-hemiciclo]'), conEscano);
     const tb = $('[data-tabla]');
     tb.replaceChildren();
-    d.total.partidos.filter((x) => x.escanos > 0 || x.pct >= 1).forEach((x) => tb.appendChild(filaPartido(x, true)));
+    d.total.partidos.forEach((x) => {
+      const tr = filaPartido(x, true);
+      if (!(x.escanos > 0 || x.pct >= 1)) {
+        tr.dataset.extra = '';
+        tr.classList.toggle('hidden', !verTodos);
+      }
+      tb.appendChild(tr);
+    });
+    const bt = $('[data-ver-todos]');
+    bt.classList.toggle('hidden', d.total.partidos.every((x) => x.escanos > 0 || x.pct >= 1));
+    bt.textContent = verTodos ? 'Ver solo los principales' : `Ver los ${d.total.partidos.length} partidos (también los que no llegan al 1 %)`;
     const f = $('[data-fuente]');
     f.replaceChildren('Fuente: ');
     const a = document.createElement('a');
@@ -338,7 +362,197 @@ const preguntas = [
     f.append(a, `. Escrutinio provisional, sin validez jurídica.`);
     pintaProvincia();
     pintaSumador();
+    pintaComparador();
   }
+
+  // Tabla completa: los partidos de menos del 1 % se despliegan con un botón.
+  let verTodos = false;
+  $('[data-ver-todos]').addEventListener('click', () => {
+    verTodos = !verTodos;
+    document.querySelectorAll('[data-tabla] [data-extra]').forEach((tr) => tr.classList.toggle('hidden', !verTodos));
+    $('[data-ver-todos]').textContent = verTodos ? 'Ver solo los principales' : `Ver los ${document.querySelectorAll('[data-tabla] tr').length} partidos (también los que no llegan al 1 %)`;
+  });
+
+  // Comparador de dos partidos.
+  const clave = (x) => (!x.id || x.id === 'otros' ? `o:${x.siglas}` : x.id);
+  const normal = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  let cmp = [];
+  try {
+    const h = decodeURIComponent(location.hash).match(/comparar=([^,&]+),([^,&]+)/);
+    cmp = h ? [h[1], h[2]] : JSON.parse(localStorage.getItem('comparar29n') || '[]');
+  } catch {}
+  let verTodasCmp = false;
+  function el(tag, clase, texto) {
+    const e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  function punto(x) {
+    const s = el('span', 'inline-block h-3 w-3 shrink-0 rounded-full');
+    s.style.background = colorDe(x);
+    return s;
+  }
+  function pintaComparador() {
+    if (!datos) return;
+    const lista = datos.total.partidos;
+    const selA = $('[data-cmp-a]'), selB = $('[data-cmp-b]');
+    const claves = lista.map(clave);
+    if (!claves.includes(cmp[0])) cmp[0] = claves[0];
+    if (!claves.includes(cmp[1]) || cmp[1] === cmp[0]) cmp[1] = claves.find((k) => k !== cmp[0]);
+    for (const [sel, i] of [[selA, 0], [selB, 1]]) {
+      sel.replaceChildren(...lista.map((x) => {
+        const o = el('option', null, `${nombreDe(x)} · ${pc(x.pct)}`);
+        o.value = clave(x);
+        return o;
+      }));
+      sel.value = cmp[i];
+    }
+    const A = lista.find((x) => clave(x) === cmp[0]);
+    const B = lista.find((x) => clave(x) === cmp[1]);
+    const caja = $('[data-cmp-resultado]');
+    caja.replaceChildren();
+    if (!A || !B) return;
+
+    // Por provincia
+    const porProv = Object.entries(datos.provincias).map(([slug, p]) => {
+      const a = p.partidos.find((x) => clave(x) === cmp[0]);
+      const b = p.partidos.find((x) => clave(x) === cmp[1]);
+      return { slug, nombre: provincias[slug]?.nombre ?? slug, a, b };
+    });
+    const resumen = (k) => {
+      const filas = porProv.map((f) => ({ nombre: f.nombre, x: k === 0 ? f.a : f.b })).filter((f) => f.x);
+      const mejor = filas.reduce((m, f) => (!m || f.x.pct > m.x.pct ? f : m), null);
+      return { presente: filas.length, conEscano: filas.filter((f) => f.x.escanos > 0).length, mejor };
+    };
+    const rA = resumen(0), rB = resumen(1);
+
+    // Titular
+    const dif = A.votos - B.votos;
+    const [mas, menos] = dif >= 0 ? [A, B] : [B, A];
+    const veces = menos.votos > 0 ? mas.votos / menos.votos : null;
+    caja.append(el('p', 'text-lg font-bold text-slate-900',
+      dif === 0 ? `${nombreDe(A)} y ${nombreDe(B)} tienen los mismos votos.` :
+      `${nombreDe(mas)} saca ${nf.format(Math.abs(dif))} votos más que ${nombreDe(menos)}${veces && veces >= 1.1 ? ` (${veces.toLocaleString('es-ES', { maximumFractionDigits: 1 })} veces más)` : ''}.`));
+
+    // Barras
+    const barras = el('div', 'mt-4 space-y-4');
+    for (const [titulo, f, fmt] of [['Votos', (x) => x.votos, (v) => nf.format(v)], ['% de los votos válidos', (x) => x.pct, (v) => pc(v)], ['Escaños', (x) => x.escanos, (v) => String(v)]]) {
+      const max = Math.max(f(A), f(B)) || 1;
+      const bloque = el('div');
+      bloque.append(el('p', 'text-xs font-semibold uppercase tracking-wide text-slate-500', titulo));
+      for (const x of [A, B]) {
+        const fila = el('div', 'mt-1 flex items-center gap-2');
+        const nom = el('span', 'w-24 shrink-0 truncate text-sm font-semibold sm:w-40', nombreDe(x));
+        const pista = el('div', 'h-5 flex-1 overflow-hidden rounded bg-slate-100');
+        const barra = el('div', 'h-full rounded');
+        barra.style.width = `${(100 * f(x)) / max}%`;
+        barra.style.background = colorDe(x);
+        pista.append(barra);
+        fila.append(nom, pista, el('span', 'w-24 shrink-0 text-right text-sm font-bold tabular-nums', fmt(f(x))));
+        bloque.append(fila);
+      }
+      barras.append(bloque);
+    }
+    caja.append(barras);
+
+    // Tabla de datos
+    const ant = (x, campo) => (x.id && partidos[x.id] ? partidos[x.id][campo] : null);
+    const filas = [
+      ['Escaños', (x) => String(x.escanos)],
+      ['Votos', (x) => nf.format(x.votos)],
+      ['% de votos', (x) => pc(x.pct)],
+      ['Escaños en 2023', (x) => (ant(x, 'escanos2023') == null ? '–' : String(ant(x, 'escanos2023')))],
+      ['Votos en 2023', (x) => (ant(x, 'votos2023') == null ? '–' : nf.format(ant(x, 'votos2023')))],
+      ['Votos por escaño', (x) => (x.escanos > 0 ? nf.format(Math.round(x.votos / x.escanos)) : 'Sin escaño')],
+      ['Provincias donde se presenta', (x) => String((x === A ? rA : rB).presente)],
+      ['Provincias con escaño', (x) => String((x === A ? rA : rB).conEscano)],
+      ['Su mejor provincia', (x) => { const m = (x === A ? rA : rB).mejor; return m ? `${m.nombre} (${pc(m.x.pct)})` : '–'; }],
+    ];
+    const tabla = el('table', 'tabla mt-6');
+    const cab = el('tr');
+    cab.append(el('th', null, ''));
+    for (const x of [A, B]) {
+      const th = el('th', 'text-right');
+      const s = el('span', 'inline-flex items-center gap-1.5');
+      s.append(punto(x), el('span', '[overflow-wrap:anywhere]', nombreDe(x)));
+      th.append(s);
+      cab.append(th);
+    }
+    const thead = el('thead');
+    thead.append(cab);
+    const tb = el('tbody');
+    for (const [n, f] of filas) {
+      const tr = el('tr');
+      tr.append(el('td', 'font-semibold', n), el('td', 'text-right !whitespace-normal', f(A)), el('td', 'text-right !whitespace-normal', f(B)));
+      tb.append(tr);
+    }
+    tabla.append(thead, tb);
+    const envoltorio = el('div', 'overflow-x-auto');
+    envoltorio.append(tabla);
+    caja.append(envoltorio);
+    caja.append(el('p', 'mt-2 text-xs text-slate-500', 'Los datos de 2023 son los resultados oficiales del mismo partido o de su candidatura en 2023 (Frente Amplio, frente a Sumar). «Votos por escaño»: cuántos votos le cuesta cada diputado.'));
+
+    // Coaliciones que llevan el nombre del partido y que Interior cuenta aparte (p. ej. Podemos en Compromís)
+    for (const x of [A, B]) {
+      const n = normal(nombreDe(x));
+      if (n.length < 4) continue;
+      const raiz = n.slice(0, 5);
+      const otras = lista.filter((y) => y !== x && clave(y) !== clave(x) && normal(y.siglas).includes(raiz));
+      if (otras.length) {
+        caja.append(el('p', 'mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900',
+          `${nombreDe(x)} también va dentro de ${otras.map((y) => `${y.siglas} (${nf.format(y.votos)} votos${y.escanos ? `, ${y.escanos} escaños` : ''})`).join(' y ')}. Interior ${otras.length > 1 ? 'las cuenta como otras candidaturas' : 'la cuenta como otra candidatura'}, así que esos votos no están sumados arriba.`));
+      }
+    }
+
+    // Provincia a provincia
+    const prov = porProv.filter((f) => f.a || f.b).sort((p, q) => Math.max(q.a?.pct ?? 0, q.b?.pct ?? 0) - Math.max(p.a?.pct ?? 0, p.b?.pct ?? 0));
+    caja.append(el('h3', 'mt-8 text-lg font-bold', 'Provincia a provincia'));
+    const tp = el('table', 'tabla mt-3');
+    const hp = el('tr');
+    hp.append(el('th', null, 'Provincia'), el('th', 'text-right', nombreDe(A)), el('th', 'text-right', nombreDe(B)));
+    const thp = el('thead');
+    thp.append(hp);
+    const bp = el('tbody');
+    const celdaP = (x, rival) => {
+      if (!x) return el('td', 'text-right !whitespace-normal text-slate-400', 'No se presenta');
+      const td = el('td', 'text-right !whitespace-normal');
+      const gana = !rival || x.votos > rival.votos;
+      td.append(el('span', `block font-bold ${gana ? 'text-slate-900' : 'text-slate-500'}`, pc(x.pct) + (x.escanos ? ` · ${x.escanos} esc.` : '')));
+      td.append(el('span', 'block text-xs text-slate-500', `${nf.format(x.votos)} votos`));
+      return td;
+    };
+    prov.forEach((f, i) => {
+      const tr = el('tr', i >= 10 && !verTodasCmp ? 'hidden' : '');
+      const td = el('td', 'font-semibold');
+      const a = el('a', 'text-indigo-700 hover:underline', f.nombre);
+      a.href = `/resultados-29n/${f.slug}`;
+      td.append(a);
+      tr.append(td, celdaP(f.a, f.b), celdaP(f.b, f.a));
+      bp.append(tr);
+    });
+    tp.append(thp, bp);
+    const ep = el('div', 'overflow-x-auto');
+    ep.append(tp);
+    caja.append(ep);
+    if (prov.length > 10) {
+      const b = el('button', 'mt-2 text-sm font-semibold text-indigo-700 hover:underline', verTodasCmp ? 'Ver solo las 10 primeras' : `Ver las ${prov.length} provincias`);
+      b.type = 'button';
+      b.addEventListener('click', () => { verTodasCmp = !verTodasCmp; pintaComparador(); });
+      caja.append(b);
+    }
+    const enlace = el('p', 'mt-4 text-sm text-slate-600', 'Para compartir esta comparación, copia el enlace de la barra de direcciones.');
+    caja.append(enlace);
+  }
+  function cambiaCmp() {
+    cmp = [$('[data-cmp-a]').value, $('[data-cmp-b]').value];
+    if (cmp[0] === cmp[1]) cmp[1] = datos.total.partidos.map(clave).find((k) => k !== cmp[0]);
+    try { localStorage.setItem('comparar29n', JSON.stringify(cmp)); } catch {}
+    history.replaceState(null, '', `#comparar=${encodeURIComponent(cmp[0])},${encodeURIComponent(cmp[1])}`);
+    pintaComparador();
+  }
+  $('[data-cmp-a]').addEventListener('change', cambiaCmp);
+  $('[data-cmp-b]').addEventListener('change', cambiaCmp);
 
   // Calculadora de pactos con los escaños del escrutinio.
   const elegidos = new Set();

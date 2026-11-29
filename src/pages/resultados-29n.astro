@@ -110,7 +110,7 @@ const preguntas = [
             <tbody data-tabla>
               {filasTotal.map((x: any) => (
                 <tr>
-                  <td class="font-semibold"><span class="flex items-center gap-2"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(x)}`}></span><span class="min-w-0 [overflow-wrap:anywhere]">{nombreDe(x)}</span></span></td>
+                  <td class="font-semibold"><span class="flex items-center gap-2"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(x)}`}></span><span class="min-w-0"><span class="block [overflow-wrap:anywhere]">{nombreDe(x)}</span><span class="block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{nf.format(x.votos)} votos</span></span></span></td>
                   <td class="text-right text-base font-black tabular-nums sm:text-lg">{x.escanos}</td>
                   <td class="hidden text-right tabular-nums text-slate-500 sm:table-cell">{partidos[x.id]?.escanos2023 ?? '–'}</td>
                   <td class="hidden text-right tabular-nums sm:table-cell">{nf.format(x.votos)}</td>
@@ -237,8 +237,14 @@ const preguntas = [
     punto.className = 'inline-block h-3 w-3 shrink-0 rounded-full';
     punto.style.background = colorDe(x);
     const nombre = document.createElement('span');
-    nombre.className = 'min-w-0 [overflow-wrap:anywhere]';
-    nombre.textContent = nombreDe(x);
+    nombre.className = 'min-w-0';
+    const nom = document.createElement('span');
+    nom.className = 'block [overflow-wrap:anywhere]';
+    nom.textContent = nombreDe(x);
+    const vot = document.createElement('span');
+    vot.className = 'block text-xs font-normal tabular-nums text-slate-500 sm:hidden';
+    vot.textContent = `${nf.format(x.votos)} votos`;
+    nombre.append(nom, vot);
     caja.append(punto, nombre);
     td.append(caja);
     td.className = 'font-semibold';

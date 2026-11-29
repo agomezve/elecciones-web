@@ -89,7 +89,8 @@ export async function leerInterior(url, provincias, { anterior = false } = {}) {
   for (const { p, ambito, e, partidos } of filas) {
     const listas = anterior ? [] : p.listas;
     const fila = {
-      escrutado: e.porcMesasEscrutadas?.pro ?? 0,
+      // Interior da como «Totalizado» el % del censo escrutado, no el de mesas.
+      escrutado: e.porcCensoNocheEscrutado?.pro ?? e.porcMesasEscrutadas?.pro ?? 0,
       censo: ambito.censoNoche || ambito.censoINE,
       votantes: e.votosTotales?.pro ?? 0,
       blancos: e.votosBlancos?.pro ?? 0,
@@ -108,7 +109,8 @@ export async function leerInterior(url, provincias, { anterior = false } = {}) {
         return { siglas: lista?.siglas ?? x.siglas, ...(familia ? { familia } : {}), votos: x.votos, escanos: x.escanos };
       }),
     };
-    if (e.censoNocheEscrutado?.pro) fila.censoEscrutado = e.censoNocheEscrutado.pro;
+    // Siempre, aunque sea 0: si falta, la participación se calcularía sobre todo el censo de la provincia.
+    fila.censoEscrutado = e.censoNocheEscrutado?.pro ?? 0;
     crudo[p.slug] = fila;
   }
   return crudo;

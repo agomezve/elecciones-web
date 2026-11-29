@@ -114,7 +114,7 @@ function normalizar(crudo, { prueba, fuente }) {
     prueba,
     actualizado: new Date().toISOString(),
     fuente,
-    escrutado: censo ? r1(escrutadoPond / censo) : 0,
+    escrutado: censo ? r1((100 * censoEscrutado) / censo) : 0,
     participacion: censoEscrutado ? r1((100 * votantes) / censoEscrutado) : null,
     total: { votantes, validos, blancos, nulos, partidos },
     provincias,

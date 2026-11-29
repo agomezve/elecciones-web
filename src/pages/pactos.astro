@@ -9,6 +9,7 @@ import Autor from '../components/Autor.astro';
 import AdSlot from '../components/AdSlot.astro';
 import Fuente from '../components/Fuente.astro';
 import { PARTIDOS_ORDENADOS } from '../lib/partidos';
+import { ESCRUTINIO_URL } from '../config/site';
 
 const title = 'Calculadora de pactos: ¿quién suma 176 escaños?';
 const heading = 'Calculadora de pactos: ¿quién llega a 176?';
@@ -38,6 +39,16 @@ const PARTIDOS_2026 = [
   { id: 'otros', siglas: 'Otros', color: '#94a3b8', escanos: 0 },
 ];
 
+// 29-N en directo: escaños del escrutinio provisional (public/escrutinio.json, lo escribe scripts/escrutinio.mjs).
+const CIERRE = '2026-11-29T20:00:00+01:00';
+const COLORES = Object.fromEntries(PARTIDOS_ORDENADOS.map((p) => [p.slug, { siglas: p.siglas, color: p.color }]));
+// Combinaciones de partida que solo repiten votaciones reales de 2023 (en 2023, Frente Amplio y Podemos iban dentro de Sumar).
+const PRESETS_29N = [
+  { nombre: 'Los partidos que votaron sí a Sánchez en 2023', ids: ['psoe', 'frente-amplio', 'podemos', 'erc', 'junts', 'eh-bildu', 'pnv', 'bng', 'coalicion-canaria'] },
+  { nombre: 'Los partidos que votaron sí a Feijóo en 2023', ids: ['pp', 'vox', 'upn-pp', 'coalicion-canaria'] },
+  { nombre: 'PP y PSOE juntos', ids: ['pp', 'psoe'] },
+];
+
 const preguntas = [
   {
     q: '¿Cuántos escaños hacen falta para gobernar en España?',
@@ -49,22 +60,27 @@ const preguntas = [
   },
   {
     q: '¿Esta calculadora es una encuesta?',
-    a: 'No. Parte de los escaños oficiales de 2023 o de los que escribes tú. No hace ninguna previsión del resultado del 29 de noviembre.',
+    a: 'No. Usa los escaños oficiales de 2023, los que escribes tú o, desde la noche del 29-N, los escaños provisionales del escrutinio del Ministerio del Interior. No hace ninguna previsión ni dice qué pactos se van a dar.',
   },
 ];
 ---
 
 <BaseLayout title={title} heading={heading} description={description} breadcrumbs={[{ name: 'Calculadora de pactos' }]}>
   <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Calculadora de pactos' }]} etiqueta="Herramienta">
-    <p>Pulsa en los partidos para sumarlos a un acuerdo. El hemiciclo se colorea y te dice si llegan a la mayoría absoluta.</p>
+    <p>Pulsa en los partidos para sumarlos a un acuerdo. El hemiciclo se colorea y te dice si llegan a la mayoría absoluta. Desde la noche del 29-N, con los escaños del escrutinio en directo.</p>
   </CabeceraPagina>
 
   <div class="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
     <section class="tarjeta" data-pactos>
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Escaños de partida">
+        <button type="button" class="pastilla" data-modo="29n" aria-pressed="false" data-boton-29n hidden>
+          <span class="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle"></span>29-N en directo
+        </button>
         <button type="button" class="pastilla" data-modo="2023" aria-pressed="true">Congreso de 2023</button>
         <button type="button" class="pastilla" data-modo="2026" aria-pressed="false">Pon tú los escaños (2026)</button>
       </div>
+
+      <p class="mt-4 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-900" data-info-29n hidden></p>
 
       <div class="mt-6 grid gap-8 lg:grid-cols-[1.2fr_1fr]">
         <div>
@@ -104,11 +120,11 @@ const preguntas = [
   </div>
 </BaseLayout>
 
-<script is:inline define:vars={{ CONGRESO_2023, PRESETS_2023, PARTIDOS_2026 }}>
+<script is:inline define:vars={{ CONGRESO_2023, PRESETS_2023, PARTIDOS_2026, PRESETS_29N, COLORES, ESCRUTINIO_URL, CIERRE }}>
   const raiz = document.querySelector('[data-pactos]');
   const svg = raiz.querySelector('[data-hemiciclo]');
   const lista = raiz.querySelector('[data-lista]');
-  const estado = { modo: '2023', sel: new Set(), esc: { '2023': CONGRESO_2023.map((p) => ({ ...p })), '2026': PARTIDOS_2026.map((p) => ({ ...p })) } };
+  const estado = { modo: '2023', sel: new Set(), esc: { '2023': CONGRESO_2023.map((p) => ({ ...p })), '2026': PARTIDOS_2026.map((p) => ({ ...p })), '29n': [] } };
 
   // Posiciones de los 350 escaños en semicírculos concéntricos, ordenadas de izquierda a derecha.
   const filas = 10, total = 350, r0 = 70, r1 = 190;
@@ -194,13 +210,13 @@ const preguntas = [
     }
     const pre = raiz.querySelector('[data-presets]');
     pre.innerHTML = '';
-    if (estado.modo === '2023')
-      for (const x of PRESETS_2023) {
+    const presets = estado.modo === '2023' ? PRESETS_2023 : estado.modo === '29n' ? PRESETS_29N : [];
+    for (const x of presets) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'block w-full rounded-xl bg-slate-50 px-3 py-2 text-left text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-indigo-50';
         b.textContent = '↺ ' + x.nombre;
-        b.onclick = () => { estado.sel = new Set(x.ids); lista_(); pintar(); };
+        b.onclick = () => { estado.sel = new Set(x.ids.filter((id) => ps.some((p) => p.id === id))); lista_(); pintar(); };
         pre.append(b);
       }
   }
@@ -229,12 +245,39 @@ const preguntas = [
 
   // Estado desde el enlace compartido.
   const h = new URLSearchParams(location.hash.slice(1));
-  const m = h.get('m') === '2026' ? '2026' : '2023';
+  const enDirecto = Date.now() >= new Date(CIERRE).getTime();
+  const m = h.get('m') === '2026' ? '2026' : h.get('m') === '2023' ? '2023' : enDirecto ? '29n' : '2023';
   if (h.get('e')) for (const par of h.get('e').split(',')) {
     const [id, n] = par.split(':');
     const p = estado.esc['2026'].find((x) => x.id === id);
     if (p) p.escanos = Math.max(0, Math.min(350, parseInt(n) || 0));
   }
-  modo(m);
-  if (h.get('s')) { for (const id of h.get('s').split(',')) if (partidos().some((p) => p.id === id)) estado.sel.add(id); lista_(); pintar(); }
+  // Escrutinio en directo: escaños por partido del último dato de Interior; la selección se mantiene al actualizar.
+  const nf = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  async function cargar29n() {
+    try {
+      const r = await fetch(`${ESCRUTINIO_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return false;
+      const d = await r.json();
+      if (d.version !== 1 || d.prueba) return false;
+      estado.esc['29n'] = d.total.partidos
+        .filter((x) => x.escanos > 0)
+        .map((x) => ({ id: x.id, siglas: COLORES[x.id]?.siglas ?? x.siglas, color: COLORES[x.id]?.color ?? '#94a3b8', escanos: x.escanos }));
+      const hora = new Date(d.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+      const info = raiz.querySelector('[data-info-29n]');
+      info.textContent = `Escaños provisionales del Ministerio del Interior con el ${nf(d.escrutado)} % escrutado (${hora}). Se actualizan solos; pueden cambiar hasta el final del recuento.`;
+      raiz.querySelector('[data-boton-29n]').hidden = false;
+      if (estado.modo === '29n') { lista_(); pintar(); }
+      return true;
+    } catch { return false; }
+  }
+  const modoOriginal = modo;
+  modo = (x) => { raiz.querySelector('[data-info-29n]').hidden = x !== '29n'; modoOriginal(x); };
+
+  (async () => {
+    const hay = enDirecto && (await cargar29n());
+    modo(m === '29n' && !hay ? '2023' : m);
+    if (h.get('s')) { for (const id of h.get('s').split(',')) if (partidos().some((p) => p.id === id)) estado.sel.add(id); lista_(); pintar(); }
+    if (hay) setInterval(() => { if (!document.hidden) cargar29n(); }, 60_000);
+  })();
 </script>

@@ -13,14 +13,34 @@ import Fuente from '../components/Fuente.astro';
 import { ESCRUTINIO_URL } from '../config/site';
 import { PROVINCIAS } from '../lib/datos';
 import { PARTIDOS } from '../lib/partidos';
+import { existsSync, readFileSync } from 'node:fs';
 
 const CIERRE = '2026-11-29T20:00:00+01:00';
 const partidos = Object.fromEntries(PARTIDOS.map((p) => [p.slug, { siglas: p.siglas, color: p.color, escanos2023: p.r2023?.escanos ?? null }]));
 const provincias = Object.fromEntries(PROVINCIAS.map((p) => [p.slug, { nombre: p.nombre, escanos: p.escanos }]));
 
-const title = 'Resultados de las elecciones del 29-N en directo';
+// El bucle de scripts/escrutinio.mjs hace push de public/escrutinio.json y cada push recompila la web: así el último
+// escrutinio va también en el HTML (lo ve Google sin JavaScript) y el navegador lo sigue actualizando cada minuto.
+const rutaJson = `${process.cwd()}/public/escrutinio.json`;
+const inicial = existsSync(rutaJson) ? JSON.parse(readFileSync(rutaJson, 'utf8')) : null;
+const hay = inicial?.version === 1 && !inicial.prueba && inicial.total?.partidos?.length > 0;
+const nf = new Intl.NumberFormat('es-ES');
+const pc = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`;
+const nombreDe = (x: { id: string; siglas: string }) => partidos[x.id]?.siglas ?? x.siglas;
+const colorDe = (x: { id: string }) => partidos[x.id]?.color ?? '#94a3b8';
+const horaDe = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+const filasTotal = hay ? inicial.total.partidos.filter((x: any) => x.escanos > 0 || x.pct >= 1) : [];
+const conEscano = hay ? inicial.total.partidos.filter((x: any) => x.escanos > 0) : [];
+const resumenTotal = conEscano.map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ');
+const filasProv = hay
+  ? PROVINCIAS.map((p) => ({ p, d: inicial.provincias[p.slug] })).filter((x) => x.d)
+  : [];
+
+const title = 'Resultados elecciones generales 2026 (29-N): escaños y votos';
 const heading = 'Resultados de las elecciones generales del 29-N, en directo';
-const description = 'Escaños, votos y participación del 29-N mientras avanza el escrutinio, en España y en cada provincia. Se actualiza solo cada minuto desde las 20:00.';
+const description = hay
+  ? `29-N, escrutado el ${pc(inicial.escrutado)}: ${conEscano.slice(0, 3).map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ')} escaños. Participación ${pc(inicial.participacion ?? 0)}. En España y por provincia, con datos de Interior.`
+  : 'Escaños, votos y participación del 29-N mientras avanza el escrutinio, en España y en cada provincia. Se actualiza solo cada minuto desde las 20:00.';
 
 const preguntas = [
   {
@@ -53,7 +73,7 @@ const preguntas = [
 
   <div class="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
     <!-- Antes de que haya datos -->
-    <section id="espera" class="rounded-3xl bg-slate-900 p-6 text-white sm:p-10">
+    <section id="espera" class:list={["rounded-3xl bg-slate-900 p-6 text-white sm:p-10", { hidden: hay }]}>
       <p class="text-sm font-semibold uppercase tracking-wider text-amber-300">Cierre de los colegios</p>
       <h2 class="mt-2 text-2xl font-black sm:text-3xl">Los resultados empiezan a llegar el domingo 29 a las 20:00</h2>
       <div class="mt-6"><CuentaAtras hasta={CIERRE} pasado="Colegios cerrados" oscuro /></div>
@@ -67,17 +87,22 @@ const preguntas = [
     </section>
 
     <!-- En directo -->
-    <section id="directo" class="hidden space-y-8" aria-live="polite">
+    <section id="directo" class:list={["space-y-8", { hidden: !hay }]} aria-live="polite">
+      {hay && (
+        <p class="text-lg text-slate-700" data-resumen>
+          Con el <strong>{pc(inicial.escrutado)}</strong> escrutado ({horaDe(inicial.actualizado)}), el reparto provisional del Congreso es: {resumenTotal}. Participación: {inicial.participacion != null ? pc(inicial.participacion) : '–'}.
+        </p>
+      )}
       <p data-prueba class="hidden rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">
         Datos de prueba: el resultado de 2023 recortado, para comprobar la página. No son resultados del 29-N.
       </p>
       <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="dato"><dd class="dato-valor" data-escrutado>–</dd><dt class="dato-nombre">escrutado</dt></div>
-        <div class="dato"><dd class="dato-valor" data-participacion>–</dd><dt class="dato-nombre">participación</dt></div>
-        <div class="dato"><dd class="dato-valor" data-lider>–</dd><dt class="dato-nombre">primera fuerza</dt></div>
-        <div class="dato"><dd class="dato-valor" data-hora>–</dd><dt class="dato-nombre">última actualización</dt></div>
+        <div class="dato"><dd class="dato-valor" data-escrutado>{hay ? pc(inicial.escrutado) : '–'}</dd><dt class="dato-nombre">escrutado</dt></div>
+        <div class="dato"><dd class="dato-valor" data-participacion>{hay && inicial.participacion != null ? pc(inicial.participacion) : '–'}</dd><dt class="dato-nombre">participación</dt></div>
+        <div class="dato"><dd class="dato-valor" data-lider>{hay ? `${nombreDe(inicial.total.partidos[0])} ${inicial.total.partidos[0].escanos}` : '–'}</dd><dt class="dato-nombre">primera fuerza</dt></div>
+        <div class="dato"><dd class="dato-valor" data-hora>{hay ? new Date(inicial.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) : '–'}</dd><dt class="dato-nombre">última actualización</dt></div>
       </dl>
-      <div class="h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full bg-indigo-600 transition-all" data-barra style="width:0%"></div></div>
+      <div class="h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full bg-indigo-600 transition-all" data-barra style={`width:${hay ? inicial.escrutado : 0}%`}></div></div>
 
       <div class="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
         <figure class="tarjeta">
@@ -87,7 +112,17 @@ const preguntas = [
         <div class="tarjeta overflow-x-auto p-0">
           <table class="tabla">
             <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="text-right">Votos</th><th class="text-right">%</th></tr></thead>
-            <tbody data-tabla></tbody>
+            <tbody data-tabla>
+              {filasTotal.map((x: any) => (
+                <tr>
+                  <td class="font-semibold"><span class="mr-2 inline-block h-3 w-3 rounded-full align-middle" style={`background:${colorDe(x)}`}></span>{nombreDe(x)}</td>
+                  <td class="text-right text-lg font-black tabular-nums">{x.escanos}</td>
+                  <td class="hidden text-right tabular-nums text-slate-500 sm:table-cell">{partidos[x.id]?.escanos2023 ?? '–'}</td>
+                  <td class="text-right tabular-nums">{nf.format(x.votos)}</td>
+                  <td class="text-right tabular-nums">{pc(x.pct)}</td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       </div>
@@ -119,6 +154,27 @@ const preguntas = [
       </section>
       <p class="fuente" data-fuente></p>
     </section>
+
+    {hay && (
+      <section class="tarjeta">
+        <h2 class="text-xl font-bold">Escaños por provincia</h2>
+        <p class="mt-2 text-sm text-slate-600">Reparto provisional en cada provincia con los datos de Interior de las {new Date(inicial.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}. Se actualiza con cada recompilación de la página.</p>
+        <div class="mt-4 overflow-x-auto">
+          <table class="tabla">
+            <thead><tr><th>Provincia</th><th class="text-right">Escrutado</th><th>Escaños</th></tr></thead>
+            <tbody>
+              {filasProv.map(({ p, d }: any) => (
+                <tr>
+                  <td class="font-semibold"><a href={`/provincias/${p.slug}`} class="text-indigo-700 hover:underline">{p.nombre}</a></td>
+                  <td class="text-right tabular-nums">{pc(d.escrutado)}</td>
+                  <td>{d.partidos.filter((x: any) => x.escanos > 0).map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ') || '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
 
     <section class="texto max-w-3xl">
       <h2>Cómo se cuentan los votos la noche del 29-N</h2>
@@ -234,6 +290,8 @@ const preguntas = [
     $('#espera').classList.add('hidden');
     $('#directo').classList.remove('hidden');
     $('[data-prueba]').classList.toggle('hidden', !d.prueba);
+    const res = $('[data-resumen]');
+    if (res) res.textContent = `Con el ${pc(d.escrutado)} escrutado, el reparto provisional del Congreso es: ${d.total.partidos.filter((x) => x.escanos > 0).map((x) => `${nombreDe(x)} ${x.escanos}`).join(', ')}. Participación: ${d.participacion == null ? '–' : pc(d.participacion)}.`;
     $('[data-escrutado]').textContent = pc(d.escrutado);
     $('[data-participacion]').textContent = d.participacion == null ? '–' : pc(d.participacion);
     $('[data-barra]').style.width = `${d.escrutado}%`;

@@ -1,0 +1,251 @@
+---
+// Ruta: src/pages/resultados-29n/[slug].astro
+// Resultados del 29-N en una provincia: escaños, votos, comparación con 2023 y diputados electos (provisionales).
+// Lee public/escrutinio.json al compilar (cada push del bucle del escrutinio recompila la web) y el navegador lo
+// vuelve a pedir cada minuto. No está en CADUCADAS: sigue indexable después del 29-N.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CabeceraPagina from '../../components/CabeceraPagina.astro';
+import Faq from '../../components/Faq.astro';
+import Autor from '../../components/Autor.astro';
+import Fuente from '../../components/Fuente.astro';
+import { ESCRUTINIO_URL } from '../../config/site';
+import { PROVINCIAS, type Provincia } from '../../lib/datos';
+import { PARTIDOS, SIGLAS_2023 } from '../../lib/partidos';
+import { existsSync, readFileSync } from 'node:fs';
+
+export function getStaticPaths() {
+  return PROVINCIAS.map((provincia) => ({ params: { slug: provincia.slug }, props: { provincia } }));
+}
+
+interface Props {
+  provincia: Provincia;
+}
+const { provincia: p } = Astro.props;
+const r = p.r2023;
+
+const rutaJson = `${process.cwd()}/public/escrutinio.json`;
+const json = existsSync(rutaJson) ? JSON.parse(readFileSync(rutaJson, 'utf8')) : null;
+const valido = json?.version === 1 && !json.prueba;
+const d = valido ? json.provincias?.[p.slug] : null;
+const hay = !!d && d.partidos?.length > 0;
+
+const nf = new Intl.NumberFormat('es-ES');
+const pc = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`;
+const hora = hay ? new Date(json.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) : '';
+const colores = Object.fromEntries(PARTIDOS.map((x) => [x.slug, x.color]));
+const colorDe = (x: { id?: string }) => (x.id && colores[x.id]) || '#94a3b8';
+
+// Escaños de 2023 en esta provincia del mismo partido (Frente Amplio se compara con las candidaturas de Sumar).
+const SUMAR_2023 = ['Sumar', 'Sumar–Compromís', 'Sumar–ECP', 'Sumar Aragón', 'Més–MxMe–Sumar'];
+function escanos2023(x: { id?: string; siglas: string }): number | null {
+  const siglas = x.id === 'frente-amplio' ? SUMAR_2023 : x.id && SIGLAS_2023[x.id] ? SIGLAS_2023[x.id] : [x.siglas];
+  const nombres = siglas.map((s) => s.toLowerCase());
+  const filas = r.partidos.filter((y) => nombres.includes(y.siglas.toLowerCase()));
+  return filas.length ? filas.reduce((t, y) => t + y.escanos, 0) : null;
+}
+const ant = Object.fromEntries((hay ? d.partidos : []).map((x: any) => [`${x.id ?? ''}|${x.siglas}`, escanos2023(x)]));
+
+const filas = hay ? d.partidos.filter((x: any) => x.escanos > 0 || x.pct >= 1) : [];
+const conEscano = hay ? d.partidos.filter((x: any) => x.escanos > 0) : [];
+const reparto = conEscano.map((x: any) => `${x.siglas} ${x.escanos}`).join(', ');
+const primero = hay ? d.partidos[0] : null;
+const participacion2023 = (100 * r.votantes) / r.censo;
+
+// Diputados electos provisionales: los primeros de cada lista del BOE, tantos como escaños.
+const electos = conEscano.map((x: any) => {
+  const lista = p.listas.find((l) => l.siglas === x.siglas) ?? p.listas.find((l) => l.familia && l.familia === x.id);
+  return { x, nombres: (lista?.candidatos ?? []).slice(0, x.escanos).map((c) => c.n) };
+});
+const hayElectos = electos.some((e: any) => e.nombres.length > 0);
+
+const vecinas = PROVINCIAS.filter((x) => x.comunidad === p.comunidad && x.slug !== p.slug);
+
+// Título (máx. 60) y descripción (120-155) para el comprobador de SEO.
+const t1 = `Resultados elecciones 29-N en ${p.nombre}: escaños y votos`;
+const title = t1.length <= 60 ? t1 : `Resultados elecciones 29-N en ${p.nombre}`;
+const heading = `Resultados de las elecciones generales del 29-N en ${p.nombre}`;
+function descripcion() {
+  if (!hay) {
+    return `Escaños, votos y participación de las elecciones generales del 29-N en ${p.nombre}, con los datos del Ministerio del Interior y la comparación con 2023.`.slice(0, 155);
+  }
+  const cabeza = `29-N en ${p.nombre}, escrutado el ${pc(d.escrutado)}: `;
+  const cola = `. Participación ${pc(d.participacion ?? 0)}. Votos y diputados electos.`;
+  const partes = conEscano.map((x: any) => `${x.siglas} ${x.escanos}`);
+  let n = partes.length;
+  while (n > 1 && (cabeza + partes.slice(0, n).join(', ') + cola).length > 155) n--;
+  let s = cabeza + partes.slice(0, n).join(', ') + cola;
+  if (s.length > 155) s = `${cabeza}${partes[0]}. Participación ${pc(d.participacion ?? 0)}.`;
+  if (s.length < 120) s += ' Datos del Ministerio del Interior.';
+  return s.length > 155 ? s.slice(0, 154) + '.' : s;
+}
+const description = descripcion();
+
+const preguntas = [
+  {
+    q: `¿Cuántos diputados elige ${p.nombre}?`,
+    a: `${p.nombre} elige ${p.escanos} ${p.escanos === 1 ? 'diputado' : 'diputados'} al Congreso en las elecciones del 29-N${p.escanos !== p.escanos2023 ? `, frente a ${p.escanos2023} en 2023` : ', los mismos que en 2023'}. Se reparten con el sistema D'Hondt entre las candidaturas que superan el 3 % de los votos válidos de la provincia.`,
+  },
+  ...(hay
+    ? [
+        {
+          q: `¿Quién ha ganado las elecciones del 29-N en ${p.nombre}?`,
+          a: `Con el ${pc(d.escrutado)} escrutado (${hora}), la candidatura más votada en ${p.nombre} es ${primero.siglas}, con el ${pc(primero.pct)} de los votos y ${primero.escanos} ${primero.escanos === 1 ? 'escaño' : 'escaños'}. Es un resultado provisional del Ministerio del Interior.`,
+        },
+      ]
+    : []),
+  {
+    q: '¿Estos resultados son definitivos?',
+    a: 'No. Son los resultados provisionales de la noche electoral. Los oficiales salen días después, con el escrutinio general de la junta electoral provincial, que suma los votos de los españoles que viven en el extranjero y corrige las actas. En provincias donde el último escaño se decide por pocos votos, puede cambiar de partido.',
+  },
+];
+---
+
+<BaseLayout title={title} heading={heading} description={description} breadcrumbs={[{ name: 'Resultados del 29-N', href: '/resultados-29n' }, { name: p.nombre }]}>
+  <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Resultados del 29-N', href: '/resultados-29n' }, { name: p.nombre }]} etiqueta={`Congreso · ${p.escanos} ${p.escanos === 1 ? 'escaño' : 'escaños'} en juego`}>
+    {hay ? (
+      <p data-resumen>
+        Con el <strong>{pc(d.escrutado)}</strong> escrutado ({hora}), el reparto provisional de {p.nombre} es: <strong>{reparto || 'sin escaños asignados todavía'}</strong>. Participación: {d.participacion != null ? pc(d.participacion) : '–'} (en 2023, {pc(participacion2023)}).
+      </p>
+    ) : (
+      <p>Los resultados de {p.nombre} aparecen aquí cuando el Ministerio del Interior empieza a publicar el escrutinio, desde las 20:00 del 29 de noviembre.</p>
+    )}
+  </CabeceraPagina>
+
+  <div class="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
+    {hay && (
+      <section class="space-y-6" aria-live="polite">
+        <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div class="dato"><dd class="dato-valor" data-escrutado>{pc(d.escrutado)}</dd><dt class="dato-nombre">escrutado</dt></div>
+          <div class="dato"><dd class="dato-valor" data-participacion>{d.participacion != null ? pc(d.participacion) : '–'}</dd><dt class="dato-nombre">participación (2023: {pc(participacion2023)})</dt></div>
+          <div class="dato"><dd class="dato-valor" data-lider>{primero.siglas}</dd><dt class="dato-nombre">más votada</dt></div>
+          <div class="dato"><dd class="dato-valor" data-hora>{hora}</dd><dt class="dato-nombre">última actualización</dt></div>
+        </dl>
+        <div class="h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full bg-indigo-600 transition-all" data-barra style={`width:${d.escrutado}%`}></div></div>
+
+        <div class="tarjeta overflow-x-auto p-0">
+          <table class="tabla">
+            <thead><tr><th>Candidatura</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="hidden text-right sm:table-cell">Votos</th><th class="text-right">%</th></tr></thead>
+            <tbody data-tabla>
+              {filas.map((x: any) => (
+                <tr>
+                  <td class="font-semibold"><span class="flex items-center gap-2"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(x)}`}></span><span class="min-w-0"><span class="block [overflow-wrap:anywhere]">{x.siglas}</span><span class="block text-xs font-normal tabular-nums text-slate-500 sm:hidden">{nf.format(x.votos)} votos</span></span></span></td>
+                  <td class="text-right text-base font-black tabular-nums sm:text-lg">{x.escanos}</td>
+                  <td class="hidden text-right tabular-nums text-slate-500 sm:table-cell">{ant[`${x.id ?? ''}|${x.siglas}`] ?? '–'}</td>
+                  <td class="hidden text-right tabular-nums sm:table-cell">{nf.format(x.votos)}</td>
+                  <td class="text-right tabular-nums">{pc(x.pct)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="text-sm text-slate-600">
+          Votos en blanco: <span data-blancos>{nf.format(d.blancos ?? 0)}</span>. Nulos: <span data-nulos>{nf.format(d.nulos ?? 0)}</span>. La columna «2023» son los escaños que sacó en {p.nombre} el mismo partido en las generales de 2023 (Frente Amplio, frente a Sumar).
+        </p>
+      </section>
+    )}
+
+    {hay && hayElectos && (
+      <section class="tarjeta">
+        <h2 class="text-xl font-bold">Diputados electos por {p.nombre} (provisional)</h2>
+        <p class="mt-2 text-sm text-slate-600">Los primeros de cada lista, en el orden publicado en el BOE, tantos como escaños provisionales tiene su candidatura con el {pc(d.escrutado)} escrutado. Puede cambiar hasta el escrutinio oficial.</p>
+        <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+          {electos.filter((e: any) => e.nombres.length > 0).map((e: any) => (
+            <li>
+              <p class="flex items-center gap-2 font-bold"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(e.x)}`}></span>{e.x.siglas} · {e.x.escanos}</p>
+              <ol class="mt-1 list-decimal pl-6 text-slate-700">{e.nombres.map((n: string) => <li>{n}</li>)}</ol>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <section class="texto max-w-3xl">
+      <h2>{p.nombre} en 2023</h2>
+      <p>
+        En las generales de 2023, {p.nombre} repartió {p.escanos2023} {p.escanos2023 === 1 ? 'escaño' : 'escaños'}:
+        {' '}{r.partidos.filter((x) => x.escanos > 0).map((x) => `${x.siglas} ${x.escanos}`).join(', ')}. Votó el {pc(participacion2023)} del censo
+        ({nf.format(r.votantes)} de {nf.format(r.censo)} electores).
+      </p>
+      <p>
+        Las listas completas de cada partido están en <a href={`/provincias/${p.slug}`}>los candidatos al Congreso por {p.nombre}</a>.
+        Para ver si los escaños de toda España suman 176, prueba la <a href="/pactos#m=29n">calculadora de pactos con los escaños del 29-N</a>,
+        y el reparto de todo el país está en <a href="/resultados-29n">los resultados del 29-N en España</a>.
+      </p>
+    </section>
+
+    {vecinas.length > 0 && (
+      <section>
+        <h2 class="text-xl font-bold">Resultados en el resto de {p.comunidad}</h2>
+        <ul class="mt-3 flex flex-wrap gap-2">
+          {vecinas.map((v) => <li><a class="inline-block rounded-full border border-slate-200 px-3 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-50" href={`/resultados-29n/${v.slug}`}>{v.nombre}</a></li>)}
+        </ul>
+      </section>
+    )}
+
+    <Faq preguntas={preguntas} />
+    <Fuente>Resultados provisionales del Ministerio del Interior (escrutinio de la noche electoral). Listas: BOE. Resultados de 2023: Ministerio del Interior. La página no modifica ningún dato: solo los ordena.</Fuente>
+    <Autor />
+  </div>
+</BaseLayout>
+
+{hay && (
+  <script is:inline define:vars={{ ESCRUTINIO_URL, slug: p.slug, colores, ant }}>
+    const nf = new Intl.NumberFormat('es-ES');
+    const pc = (n) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`;
+    const $ = (s) => document.querySelector(s);
+    function td(tr, texto, clase) {
+      const c = document.createElement('td');
+      c.textContent = texto;
+      if (clase) c.className = clase;
+      tr.appendChild(c);
+      return c;
+    }
+    function pinta(json) {
+      const d = json?.provincias?.[slug];
+      if (!d || json.prueba || !d.partidos?.length) return;
+      $('[data-escrutado]').textContent = pc(d.escrutado);
+      $('[data-participacion]').textContent = d.participacion == null ? '–' : pc(d.participacion);
+      $('[data-lider]').textContent = d.partidos[0].siglas;
+      $('[data-hora]').textContent = new Date(json.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
+      $('[data-barra]').style.width = `${d.escrutado}%`;
+      $('[data-blancos]').textContent = nf.format(d.blancos ?? 0);
+      $('[data-nulos]').textContent = nf.format(d.nulos ?? 0);
+      const tb = $('[data-tabla]');
+      tb.replaceChildren();
+      d.partidos.filter((x) => x.escanos > 0 || x.pct >= 1).forEach((x) => {
+        const tr = document.createElement('tr');
+        const c = td(tr, '', 'font-semibold');
+        const caja = document.createElement('span');
+        caja.className = 'flex items-center gap-2';
+        const punto = document.createElement('span');
+        punto.className = 'inline-block h-3 w-3 shrink-0 rounded-full';
+        punto.style.background = (x.id && colores[x.id]) || '#94a3b8';
+        const nombre = document.createElement('span');
+        nombre.className = 'min-w-0';
+        const nom = document.createElement('span');
+        nom.className = 'block [overflow-wrap:anywhere]';
+        nom.textContent = x.siglas;
+        const vot = document.createElement('span');
+        vot.className = 'block text-xs font-normal tabular-nums text-slate-500 sm:hidden';
+        vot.textContent = `${nf.format(x.votos)} votos`;
+        nombre.append(nom, vot);
+        caja.append(punto, nombre);
+        c.append(caja);
+        td(tr, String(x.escanos), 'text-right text-base font-black tabular-nums sm:text-lg');
+        const a = ant[`${x.id ?? ''}|${x.siglas}`];
+        td(tr, a == null ? '–' : String(a), 'hidden text-right tabular-nums text-slate-500 sm:table-cell');
+        td(tr, nf.format(x.votos), 'hidden text-right tabular-nums sm:table-cell');
+        td(tr, pc(x.pct), 'text-right tabular-nums');
+        tb.appendChild(tr);
+      });
+    }
+    async function carga() {
+      try {
+        const r = await fetch(`${ESCRUTINIO_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (r.ok) pinta(await r.json());
+      } catch {}
+    }
+    carga();
+    setInterval(carga, 60_000);
+  </script>
+)}

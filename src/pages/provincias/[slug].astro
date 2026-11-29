@@ -100,6 +100,7 @@ const preguntas = [
       <div class="[&_a]:text-slate-300 [&_span]:text-slate-300 [&_[aria-current]]:text-white"><Breadcrumbs items={[{ name: 'Provincias', href: '/provincias' }, { name: p.nombre }]} /></div>
       <p class="mt-6 text-sm font-semibold uppercase tracking-wider text-amber-300">{p.comunidad} · 29 de noviembre de 2026</p>
       <h1 class="mt-2 max-w-4xl text-3xl font-extrabold tracking-tight sm:text-5xl">{heading}</h1>
+      <a href={`/resultados-29n/${p.slug}`} class="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 font-bold text-slate-900 hover:bg-amber-300"><span class="h-2 w-2 rounded-full bg-red-600"></span>Resultados del 29-N en {p.nombre} →</a>
       <dl class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div class="rounded-2xl bg-white/10 p-4 ring-1 ring-white/10">
           <dt class="text-xs uppercase tracking-wider text-slate-300">Diputados</dt>

@@ -162,7 +162,8 @@ const preguntas = [
             <tbody data-prov-tabla></tbody>
           </table>
         </div>
-        <a data-prov-enlace href="/provincias" class="mt-4 inline-block text-sm font-semibold text-indigo-700 hover:underline">Candidatos de esta provincia →</a>
+        <a data-prov-resultados href="/resultados-29n" class="boton mt-4 inline-flex">Resultados completos y diputados electos →</a>
+        <a data-prov-enlace href="/provincias" class="ml-3 mt-4 inline-block text-sm font-semibold text-indigo-700 hover:underline">Candidatos de esta provincia →</a>
       </section>
       <p class="fuente" data-fuente></p>
     </section>
@@ -177,7 +178,7 @@ const preguntas = [
             <tbody>
               {filasProv.map(({ p, d }: any) => (
                 <tr>
-                  <td class="font-semibold"><a href={`/provincias/${p.slug}`} class="text-indigo-700 hover:underline">{p.nombre}</a></td>
+                  <td class="font-semibold"><a href={`/resultados-29n/${p.slug}`} class="text-indigo-700 hover:underline">{p.nombre}</a></td>
                   <td class="text-right tabular-nums">{pc(d.escrutado)}</td>
                   <td>{d.partidos.filter((x: any) => x.escanos > 0).map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ') || '–'}</td>
                 </tr>
@@ -299,6 +300,7 @@ const preguntas = [
     const p = datos.provincias[slug];
     const info = provincias[slug];
     $('[data-prov-enlace]').href = `/provincias/${slug}`;
+    $('[data-prov-resultados]').href = `/resultados-29n/${slug}`;
     const tb = $('[data-prov-tabla]');
     tb.replaceChildren();
     if (!p) {

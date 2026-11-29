@@ -86,7 +86,7 @@ const preguntas = [
         </figure>
         <div class="tarjeta overflow-x-auto p-0">
           <table class="tabla">
-            <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="text-right">2023</th><th class="text-right">Votos</th><th class="text-right">%</th></tr></thead>
+            <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="text-right">Votos</th><th class="text-right">%</th></tr></thead>
             <tbody data-tabla></tbody>
           </table>
         </div>
@@ -171,7 +171,7 @@ const preguntas = [
     celda(tr, String(x.escanos), 'text-right text-lg font-black tabular-nums');
     if (conAnterior) {
       const ant = partidos[x.id]?.escanos2023;
-      celda(tr, ant == null ? '–' : String(ant), 'text-right tabular-nums text-slate-500');
+      celda(tr, ant == null ? '–' : String(ant), 'hidden text-right tabular-nums text-slate-500 sm:table-cell');
     }
     celda(tr, nf.format(x.votos), 'text-right tabular-nums');
     celda(tr, pc(x.pct), 'text-right tabular-nums');

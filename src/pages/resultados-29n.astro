@@ -126,6 +126,17 @@ const preguntas = [
           Con el <strong>{pc(inicial.escrutado)}</strong> escrutado ({horaDe(inicial.actualizado)}), el reparto provisional del Congreso es: {resumenTotal}. Participación: {inicial.participacion != null ? pc(inicial.participacion) : '–'}.
         </p>
       )}
+      <section class="tarjeta" data-sumador>
+        <h2 class="text-xl font-bold">Calculadora de pactos en directo</h2>
+        <p class="mt-1 text-sm text-slate-600">Toca los partidos para sumar sus escaños. Se actualiza con cada dato de Interior y tu selección se mantiene.</p>
+        <div class="mt-4 flex flex-wrap gap-2" data-sum-lista></div>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <p class="text-3xl font-black tabular-nums"><span data-sum-total>0</span> <span class="text-lg font-bold text-slate-500">/ 176</span></p>
+          <p class="rounded-full px-3 py-1 text-sm font-bold" data-sum-veredicto></p>
+        </div>
+        <div class="mt-3 h-3 overflow-hidden rounded-full bg-slate-200"><div class="h-full rounded-full bg-indigo-600 transition-all" data-sum-barra style="width:0%"></div></div>
+        <p class="mt-3 text-xs text-slate-500">Escrutinio provisional: los escaños pueden cambiar hasta el final del recuento. No es una previsión de ningún pacto.</p>
+      </section>
       <p class="text-sm text-slate-600">
         ¿Quién suma 176? Prueba las combinaciones en la <a href="/pactos" class="font-semibold text-indigo-700 underline">calculadora de pactos</a>.
         La columna 2023 es el resultado de las mismas siglas; Frente Amplio y Podemos se presentaron en 2023 dentro de Sumar.
@@ -317,6 +328,42 @@ const preguntas = [
     a.textContent = d.fuente.nombre;
     f.append(a, `. Escrutinio provisional, sin validez jurídica.`);
     pintaProvincia();
+    pintaSumador();
+  }
+
+  // Calculadora de pactos con los escaños del escrutinio.
+  const elegidos = new Set();
+  try { JSON.parse(localStorage.getItem('pacto29n') || '[]').forEach((id) => elegidos.add(id)); } catch {}
+  function pintaSumador() {
+    if (!datos) return;
+    const conEscano = datos.total.partidos.filter((x) => x.escanos > 0);
+    const caja = $('[data-sum-lista]');
+    caja.replaceChildren();
+    conEscano.forEach((x) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const on = elegidos.has(x.id);
+      b.setAttribute('aria-pressed', String(on));
+      b.className = `inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition ${on ? 'border-transparent text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'}`;
+      if (on) b.style.background = colorDe(x);
+      const punto = document.createElement('span');
+      punto.className = 'inline-block h-2.5 w-2.5 shrink-0 rounded-full';
+      punto.style.background = on ? '#fff' : colorDe(x);
+      b.append(punto, `${nombreDe(x)} ${x.escanos}`);
+      b.onclick = () => {
+        elegidos.has(x.id) ? elegidos.delete(x.id) : elegidos.add(x.id);
+        try { localStorage.setItem('pacto29n', JSON.stringify([...elegidos])); } catch {}
+        pintaSumador();
+      };
+      caja.appendChild(b);
+    });
+    const suma = conEscano.filter((x) => elegidos.has(x.id)).reduce((s, x) => s + x.escanos, 0);
+    $('[data-sum-total]').textContent = String(suma);
+    $('[data-sum-barra]').style.width = `${Math.min(100, (suma / 176) * 100)}%`;
+    const v = $('[data-sum-veredicto]');
+    if (suma >= 176) { v.textContent = `Mayoría absoluta (+${suma - 176})`; v.className = 'rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-800'; }
+    else if (suma === 0) { v.textContent = 'Elige partidos'; v.className = 'rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600'; }
+    else { v.textContent = `Faltan ${176 - suma}`; v.className = 'rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-900'; }
   }
 
   async function carga() {

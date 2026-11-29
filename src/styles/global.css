@@ -200,11 +200,16 @@
   }
 
   .tabla th {
-    @apply sticky top-0 border-b border-slate-200 bg-slate-100 px-2 sm:px-3 py-2.5 text-left font-semibold whitespace-nowrap text-slate-700;
+    @apply sticky top-0 border-b border-slate-200 bg-slate-100 px-1.5 sm:px-3 py-2.5 text-left font-semibold whitespace-nowrap text-slate-700;
   }
 
   .tabla td {
-    @apply border-b border-slate-100 px-2 sm:px-3 py-2.5 text-slate-700 tabular-nums;
+    @apply border-b border-slate-100 px-1.5 sm:px-3 py-2.5 text-slate-700 tabular-nums;
+  }
+
+  /* Cifras en una sola línea («30,91 %» no se parte en móvil). */
+  .tabla td.text-right {
+    @apply whitespace-nowrap;
   }
 
   .tabla tr:hover td {

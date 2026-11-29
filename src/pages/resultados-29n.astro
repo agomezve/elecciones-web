@@ -88,11 +88,6 @@ const preguntas = [
 
     <!-- En directo -->
     <section id="directo" class:list={["space-y-8", { hidden: !hay }]} aria-live="polite">
-      {hay && (
-        <p class="text-lg text-slate-700" data-resumen>
-          Con el <strong>{pc(inicial.escrutado)}</strong> escrutado ({horaDe(inicial.actualizado)}), el reparto provisional del Congreso es: {resumenTotal}. Participación: {inicial.participacion != null ? pc(inicial.participacion) : '–'}.
-        </p>
-      )}
       <p data-prueba class="hidden rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">
         Datos de prueba: el resultado de 2023 recortado, para comprobar la página. No son resultados del 29-N.
       </p>
@@ -106,19 +101,19 @@ const preguntas = [
 
       <div class="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
         <figure class="tarjeta">
-          <svg viewBox="0 0 400 215" class="w-full" role="img" aria-label="Hemiciclo con el reparto de escaños" data-hemiciclo></svg>
+          <svg viewBox="0 0 400 236" class="w-full" role="img" aria-label="Hemiciclo con el reparto de escaños" data-hemiciclo></svg>
           <figcaption class="mt-2 text-center text-sm text-slate-600">Mayoría absoluta: <strong>176 escaños</strong></figcaption>
         </figure>
         <div class="tarjeta overflow-x-auto p-0">
           <table class="tabla">
-            <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="text-right">Votos</th><th class="text-right">%</th></tr></thead>
+            <thead><tr><th>Partido</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">2023</th><th class="hidden text-right sm:table-cell">Votos</th><th class="text-right">%</th></tr></thead>
             <tbody data-tabla>
               {filasTotal.map((x: any) => (
                 <tr>
-                  <td class="font-semibold"><span class="mr-2 inline-block h-3 w-3 rounded-full align-middle" style={`background:${colorDe(x)}`}></span>{nombreDe(x)}</td>
-                  <td class="text-right text-lg font-black tabular-nums">{x.escanos}</td>
+                  <td class="font-semibold"><span class="flex items-center gap-2"><span class="inline-block h-3 w-3 shrink-0 rounded-full" style={`background:${colorDe(x)}`}></span><span class="min-w-0 [overflow-wrap:anywhere]">{nombreDe(x)}</span></span></td>
+                  <td class="text-right text-base font-black tabular-nums sm:text-lg">{x.escanos}</td>
                   <td class="hidden text-right tabular-nums text-slate-500 sm:table-cell">{partidos[x.id]?.escanos2023 ?? '–'}</td>
-                  <td class="text-right tabular-nums">{nf.format(x.votos)}</td>
+                  <td class="hidden text-right tabular-nums sm:table-cell">{nf.format(x.votos)}</td>
                   <td class="text-right tabular-nums">{pc(x.pct)}</td>
                 </tr>
               ))}
@@ -126,6 +121,11 @@ const preguntas = [
           </table>
         </div>
       </div>
+      {hay && (
+        <p class="text-slate-700" data-resumen>
+          Con el <strong>{pc(inicial.escrutado)}</strong> escrutado ({horaDe(inicial.actualizado)}), el reparto provisional del Congreso es: {resumenTotal}. Participación: {inicial.participacion != null ? pc(inicial.participacion) : '–'}.
+        </p>
+      )}
       <p class="text-sm text-slate-600">
         ¿Quién suma 176? Prueba las combinaciones en la <a href="/pactos" class="font-semibold text-indigo-700 underline">calculadora de pactos</a>.
         La columna 2023 es el resultado de las mismas siglas; Frente Amplio y Podemos se presentaron en 2023 dentro de Sumar.
@@ -146,7 +146,7 @@ const preguntas = [
         <p class="mt-2 text-sm text-slate-600" data-prov-resumen></p>
         <div class="mt-4 overflow-x-auto">
           <table class="tabla">
-            <thead><tr><th>Candidatura</th><th class="text-right">Escaños</th><th class="text-right">Votos</th><th class="text-right">%</th></tr></thead>
+            <thead><tr><th>Candidatura</th><th class="text-right">Escaños</th><th class="hidden text-right sm:table-cell">Votos</th><th class="text-right">%</th></tr></thead>
             <tbody data-prov-tabla></tbody>
           </table>
         </div>
@@ -219,17 +219,23 @@ const preguntas = [
   function filaPartido(x, conAnterior) {
     const tr = document.createElement('tr');
     const td = celda(tr, '');
+    const caja = document.createElement('span');
+    caja.className = 'flex items-center gap-2';
     const punto = document.createElement('span');
-    punto.className = 'mr-2 inline-block h-3 w-3 rounded-full align-middle';
+    punto.className = 'inline-block h-3 w-3 shrink-0 rounded-full';
     punto.style.background = colorDe(x);
-    td.append(punto, nombreDe(x));
+    const nombre = document.createElement('span');
+    nombre.className = 'min-w-0 [overflow-wrap:anywhere]';
+    nombre.textContent = nombreDe(x);
+    caja.append(punto, nombre);
+    td.append(caja);
     td.className = 'font-semibold';
-    celda(tr, String(x.escanos), 'text-right text-lg font-black tabular-nums');
+    celda(tr, String(x.escanos), 'text-right text-base font-black tabular-nums sm:text-lg');
     if (conAnterior) {
       const ant = partidos[x.id]?.escanos2023;
       celda(tr, ant == null ? '–' : String(ant), 'hidden text-right tabular-nums text-slate-500 sm:table-cell');
     }
-    celda(tr, nf.format(x.votos), 'text-right tabular-nums');
+    celda(tr, nf.format(x.votos), 'hidden text-right tabular-nums sm:table-cell');
     celda(tr, pc(x.pct), 'text-right tabular-nums');
     return tr;
   }
@@ -262,9 +268,9 @@ const preguntas = [
     });
     const t = document.createElementNS(ns, 'text');
     t.setAttribute('x', String(cx));
-    t.setAttribute('y', String(cy + 8));
+    t.setAttribute('y', String(cy + 32));
     t.setAttribute('text-anchor', 'middle');
-    t.setAttribute('class', 'fill-slate-900 text-[28px] font-black');
+    t.setAttribute('class', 'fill-slate-900 text-[24px] font-black');
     t.textContent = `${lista.reduce((s, x) => s + x.escanos, 0)} / 350`;
     svg.appendChild(t);
   }

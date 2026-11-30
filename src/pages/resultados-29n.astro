@@ -39,7 +39,7 @@ const filasProv = hay
   : [];
 
 const title = 'Resultados elecciones generales 2026 (29-N): escaños y votos';
-const heading = 'Resultados de las elecciones generales del 29-N, en directo';
+const heading = 'Resultados de las elecciones generales del 29-N: escaños y votos';
 const description = hay
   ? `29-N, escrutado el ${pc(inicial.escrutado)}: ${conEscano.slice(0, 3).map((x: any) => `${nombreDe(x)} ${x.escanos}`).join(', ')} escaños. Participación ${pc(inicial.participacion ?? 0)}. En España y por provincia, con datos de Interior.`
   : 'Escaños, votos y participación del 29-N mientras avanza el escrutinio, en España y en cada provincia. Se actualiza solo cada minuto desde las 20:00.';
@@ -50,8 +50,8 @@ const preguntas = [
     a: 'Los colegios cierran a las 20:00 y entonces empieza el recuento en cada mesa. El Ministerio del Interior publica los resultados provisionales a medida que las mesas los comunican, así que el porcentaje escrutado sube durante la noche. En Canarias los colegios cierran a las 20:00 hora canaria, una hora más tarde que en la península.',
   },
   {
-    q: '¿Los resultados de esta noche son los oficiales?',
-    a: 'No. El escrutinio de la noche electoral es provisional y no tiene validez jurídica. Los resultados oficiales salen del escrutinio general que hacen las juntas electorales provinciales unos días después, y que incluye los votos de los españoles que viven en el extranjero (CERA).',
+    q: '¿Estos resultados son los oficiales?',
+    a: 'No. El escrutinio de la noche electoral del 29-N es provisional y no tiene validez jurídica. Los resultados oficiales salen del escrutinio general que hacen las juntas electorales provinciales unos días después, y que incluye los votos de los españoles que viven en el extranjero (CERA).',
   },
   {
     q: '¿Por qué pueden cambiar los escaños después de la noche electoral?',
@@ -59,7 +59,7 @@ const preguntas = [
   },
   {
     q: '¿De dónde salen estos datos?',
-    a: 'De los resultados provisionales que publica el Ministerio del Interior. Los recogemos cada minuto y los mostramos sin tocar los votos. Cada actualización indica la hora y el porcentaje escrutado.',
+    a: 'De los resultados provisionales que publica el Ministerio del Interior. La noche del 29-N los recogimos cada pocos minutos y los mostramos sin tocar los votos. La cifra de arriba indica el porcentaje escrutado del último dato.',
   },
   {
     q: '¿Cuántos escaños hacen falta para gobernar?',
@@ -69,8 +69,8 @@ const preguntas = [
 ---
 
 <BaseLayout title={title} heading={heading} description={description} breadcrumbs={[{ name: 'Resultados del 29-N' }]}>
-  <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Resultados del 29-N' }]} etiqueta="En directo desde las 20:00">
-    <p>Escaños, votos y participación mientras avanza el recuento, con datos del Ministerio del Interior. No hace falta recargar: la página se actualiza sola cada minuto.</p>
+  <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Resultados del 29-N' }]} etiqueta={hay ? `Escrutinio provisional · ${pc(inicial.escrutado)}` : 'En directo desde las 20:00'}>
+    <p>Escaños, votos y participación del escrutinio provisional del Ministerio del Interior, en España y en cada provincia, con la comparación con 2023.</p>
   </CabeceraPagina>
 
   <div class="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
@@ -131,7 +131,7 @@ const preguntas = [
       )}
       <section class="tarjeta" data-comparador id="comparar">
         <h2 class="text-xl font-bold">Compara dos partidos</h2>
-        <p class="mt-1 text-sm text-slate-600">Elige dos candidaturas: votos, porcentaje, escaños, comparación con 2023 y provincia a provincia. Se actualiza con cada dato de Interior.</p>
+        <p class="mt-1 text-sm text-slate-600">Elige dos candidaturas: votos, porcentaje, escaños, comparación con 2023 y provincia a provincia. Con los datos de Interior.</p>
         <div class="mt-4 grid grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-4">
           <label class="min-w-0 text-sm font-semibold text-slate-700">Partido A<select class="entrada mt-1 block w-full" data-cmp-a></select></label>
           <span class="pb-2 text-sm font-black text-slate-400">vs</span>
@@ -141,15 +141,15 @@ const preguntas = [
       </section>
 
       <section class="tarjeta" data-sumador>
-        <h2 class="text-xl font-bold">Calculadora de pactos en directo</h2>
-        <p class="mt-1 text-sm text-slate-600">Toca los partidos para sumar sus escaños. Se actualiza con cada dato de Interior y tu selección se mantiene.</p>
+        <h2 class="text-xl font-bold">Calculadora de pactos con los escaños del 29-N</h2>
+        <p class="mt-1 text-sm text-slate-600">Toca los partidos para sumar sus escaños con el reparto provisional del 29-N.</p>
         <div class="mt-4 flex flex-wrap gap-2" data-sum-lista></div>
         <div class="mt-5 flex flex-wrap items-center gap-3">
           <p class="text-3xl font-black tabular-nums"><span data-sum-total>0</span> <span class="text-lg font-bold text-slate-500">/ 176</span></p>
           <p class="rounded-full px-3 py-1 text-sm font-bold" data-sum-veredicto></p>
         </div>
         <div class="mt-3 h-3 overflow-hidden rounded-full bg-slate-200"><div class="h-full rounded-full bg-indigo-600 transition-all" data-sum-barra style="width:0%"></div></div>
-        <p class="mt-3 text-xs text-slate-500">Escrutinio provisional: los escaños pueden cambiar hasta el final del recuento. No es una previsión de ningún pacto.</p>
+        <p class="mt-3 text-xs text-slate-500">Escrutinio provisional: los escaños pueden cambiar en el escrutinio general, que añade el voto del extranjero. No es una previsión de ningún pacto.</p>
         <a href="/pactos#m=29n" class="boton mt-4 inline-flex">Abrir la calculadora completa con el hemiciclo →</a>
       </section>
       <p class="text-sm text-slate-600">

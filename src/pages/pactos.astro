@@ -67,14 +67,14 @@ const preguntas = [
 
 <BaseLayout title={title} heading={heading} description={description} breadcrumbs={[{ name: 'Calculadora de pactos' }]}>
   <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Calculadora de pactos' }]} etiqueta="Herramienta">
-    <p>Pulsa en los partidos para sumarlos a un acuerdo. El hemiciclo se colorea y te dice si llegan a la mayoría absoluta. Desde la noche del 29-N, con los escaños del escrutinio en directo.</p>
+    <p>Pulsa en los partidos para sumarlos a un acuerdo. El hemiciclo se colorea y te dice si llegan a la mayoría absoluta. También con los escaños del 29-N (escrutinio provisional de Interior).</p>
   </CabeceraPagina>
 
   <div class="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
     <section class="tarjeta" data-pactos>
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Escaños de partida">
         <button type="button" class="pastilla" data-modo="29n" aria-pressed="false" data-boton-29n hidden>
-          <span class="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle"></span>29-N en directo
+          <span class="mr-1 inline-block h-2 w-2 rounded-full bg-red-500 align-middle"></span>Escaños del 29-N
         </button>
         <button type="button" class="pastilla" data-modo="2023" aria-pressed="true">Congreso de 2023</button>
         <button type="button" class="pastilla" data-modo="2026" aria-pressed="false">Pon tú los escaños (2026)</button>

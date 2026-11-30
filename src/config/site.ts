@@ -246,7 +246,7 @@ export const HERRAMIENTAS = [
   { href: '/voto-en-blanco-nulo-abstencion', titulo: 'Blanco, nulo o abstención', texto: 'Qué cuenta cada uno y a quién beneficia en el reparto.', icono: 'papeleta' },
   { href: '/donde-voto-y-que-llevar', titulo: 'Dónde voto y qué llevar', texto: 'Cómo saber tu colegio y qué documentos valen.', icono: 'dni' },
   { href: '/calendario', titulo: 'Calendario electoral', texto: 'Todas las fechas, de la convocatoria a la constitución de las Cortes.', icono: 'calendario' },
-  { href: '/resultados-29n', titulo: 'Resultados del 29-N en directo', texto: 'Escaños, votos y participación mientras avanza el escrutinio, desde las 20:00.', icono: 'grafica' },
+  { href: '/resultados-29n', titulo: 'Resultados del 29-N', texto: 'Escaños, votos y participación del escrutinio provisional, en España y por provincia.', icono: 'grafica' },
   { href: '/resultados-2023', titulo: 'Resultados de 2023', texto: 'Votos y escaños del 23-J, en España y en cada provincia.', icono: 'urna' },
 ] as const;
 

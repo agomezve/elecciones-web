@@ -7,7 +7,7 @@
  * la portada pasa a resultados, la cabecera y el menú dejan de llevar al voto por correo,
  * la FAQ quita los plazos ya cerrados y las páginas de CADUCADAS pasan a noindex y salen del sitemap.
  */
-export const POST_ELECCIONES = false;
+export const POST_ELECCIONES = true;
 
 /**
  * Páginas que solo sirven hasta el 29-N. Con POST_ELECCIONES = true llevan noindex y salen del sitemap,

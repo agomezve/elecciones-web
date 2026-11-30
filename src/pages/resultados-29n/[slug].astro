@@ -12,6 +12,7 @@ import { ESCRUTINIO_URL } from '../../config/site';
 import { PROVINCIAS, type Provincia } from '../../lib/datos';
 import { PARTIDOS, SIGLAS_2023 } from '../../lib/partidos';
 import { existsSync, readFileSync } from 'node:fs';
+import noche2023 from '../../data/participacion-noche-2023.json';
 
 export function getStaticPaths() {
   return PROVINCIAS.map((provincia) => ({ params: { slug: provincia.slug }, props: { provincia } }));
@@ -50,6 +51,8 @@ const conEscano = hay ? d.partidos.filter((x: any) => x.escanos > 0) : [];
 const reparto = conEscano.map((x: any) => `${x.siglas} ${x.escanos}`).join(', ');
 const primero = hay ? d.partidos[0] : null;
 const participacion2023 = (100 * r.votantes) / r.censo;
+// Para comparar con la noche del 29-N: el provisional de la noche de 2023 (sin el voto desde el extranjero, como el de 2026).
+const participacionNoche2023: number = (noche2023.provincias as Record<string, number>)[p.slug] ?? participacion2023;
 
 // Diputados electos provisionales: los primeros de cada lista del BOE, tantos como escaños.
 const electos = conEscano.map((x: any) => {
@@ -104,7 +107,7 @@ const preguntas = [
   <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Resultados del 29-N', href: '/resultados-29n' }, { name: p.nombre }]} etiqueta={`Congreso · ${p.escanos} ${p.escanos === 1 ? 'escaño' : 'escaños'} en juego`}>
     {hay ? (
       <p data-resumen>
-        Con el <strong>{pc(d.escrutado)}</strong> escrutado ({hora}), el reparto provisional de {p.nombre} es: <strong>{reparto || 'sin escaños asignados todavía'}</strong>. Participación: {d.participacion != null ? pc(d.participacion) : '–'} (en 2023, {pc(participacion2023)}).
+        Con el <strong>{pc(d.escrutado)}</strong> escrutado ({hora}), el reparto provisional de {p.nombre} es: <strong>{reparto || 'sin escaños asignados todavía'}</strong>. Participación: {d.participacion != null ? pc(d.participacion) : '–'} (en la noche electoral de 2023, {pc(participacionNoche2023)}).
       </p>
     ) : (
       <p>Los resultados de {p.nombre} aparecen aquí cuando el Ministerio del Interior empieza a publicar el escrutinio, desde las 20:00 del 29 de noviembre.</p>
@@ -116,7 +119,7 @@ const preguntas = [
       <section class="space-y-6" aria-live="polite">
         <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div class="dato"><dd class="dato-valor" data-escrutado>{pc(d.escrutado)}</dd><dt class="dato-nombre">escrutado</dt></div>
-          <div class="dato"><dd class="dato-valor" data-participacion>{d.participacion != null ? pc(d.participacion) : '–'}</dd><dt class="dato-nombre">participación (2023: {pc(participacion2023)})</dt></div>
+          <div class="dato"><dd class="dato-valor" data-participacion>{d.participacion != null ? pc(d.participacion) : '–'}</dd><dt class="dato-nombre">participación (noche de 2023: {pc(participacionNoche2023)})</dt></div>
           <div class="dato"><dd class="dato-valor" data-lider>{primero.siglas}</dd><dt class="dato-nombre">más votada</dt></div>
           <div class="dato"><dd class="dato-valor" data-hora>{hora}</dd><dt class="dato-nombre">última actualización</dt></div>
         </dl>

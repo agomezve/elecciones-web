@@ -74,7 +74,7 @@ const preguntas = [
     <section class="tarjeta" data-pactos>
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Escaños de partida">
         <button type="button" class="pastilla" data-modo="29n" aria-pressed="false" data-boton-29n hidden>
-          <span class="mr-1 inline-block h-2 w-2 rounded-full bg-red-500 align-middle"></span>Escaños del 29-N
+          Escaños del 29-N
         </button>
         <button type="button" class="pastilla" data-modo="2023" aria-pressed="true">Congreso de 2023</button>
         <button type="button" class="pastilla" data-modo="2026" aria-pressed="false">Pon tú los escaños (2026)</button>
@@ -159,7 +159,7 @@ const preguntas = [
     v.className = 'mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-bold ' + (suma === 0 ? 'bg-slate-100 text-slate-600' : falta <= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
     const resto = 350 - ps.reduce((s, p) => s + p.escanos, 0);
     raiz.querySelector('[data-aviso-2026]').hidden = estado.modo !== '2026';
-    if (estado.modo === '2026') raiz.querySelector('[data-aviso-2026]').textContent = `Te quedan ${resto} escaños por repartir. Escribe los que quieras probar; no es una previsión: después del 29-N pondremos aquí los escaños oficiales.`;
+    if (estado.modo === '2026') raiz.querySelector('[data-aviso-2026]').textContent = `Te quedan ${resto} escaños por repartir. Escribe los que quieras probar. Los escaños reales están en «Escaños del 29-N».`;
   }
 
   function lista_() {
@@ -254,6 +254,7 @@ const preguntas = [
   }
   // Escrutinio en directo: escaños por partido del último dato de Interior; la selección se mantiene al actualizar.
   const nf = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  let terminado = false;
   async function cargar29n() {
     try {
       const r = await fetch(`${ESCRUTINIO_URL}?t=${Date.now()}`, { cache: 'no-store' });
@@ -265,7 +266,10 @@ const preguntas = [
         .map((x) => ({ id: x.id, siglas: COLORES[x.id]?.siglas ?? x.siglas, color: COLORES[x.id]?.color ?? '#94a3b8', escanos: x.escanos }));
       const hora = new Date(d.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
       const info = raiz.querySelector('[data-info-29n]');
-      info.textContent = `Escaños provisionales del Ministerio del Interior con el ${nf(d.escrutado)} % escrutado (${hora}). Se actualizan solos; pueden cambiar hasta el final del recuento.`;
+      info.textContent = d.escrutado >= 99.9
+        ? `Escaños del escrutinio provisional del Ministerio del Interior (${nf(d.escrutado)} % escrutado). Los definitivos los proclama la Junta Electoral Central y pueden variar en algún escaño.`
+        : `Escaños provisionales del Ministerio del Interior con el ${nf(d.escrutado)} % escrutado (${hora}). Se actualizan solos; pueden cambiar hasta el final del recuento.`;
+      terminado = d.escrutado >= 99.9;
       raiz.querySelector('[data-boton-29n]').hidden = false;
       if (estado.modo === '29n') { lista_(); pintar(); }
       return true;
@@ -278,6 +282,6 @@ const preguntas = [
     const hay = enDirecto && (await cargar29n());
     modo(m === '29n' && !hay ? '2023' : m);
     if (h.get('s')) { for (const id of h.get('s').split(',')) if (partidos().some((p) => p.id === id)) estado.sel.add(id); lista_(); pintar(); }
-    if (hay) setInterval(() => { if (!document.hidden) cargar29n(); }, 60_000);
+    if (hay && !terminado) setInterval(() => { if (!document.hidden && !terminado) cargar29n(); }, 60_000);
   })();
 </script>

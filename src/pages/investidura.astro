@@ -1,0 +1,202 @@
+---
+// Ruta: src/pages/investidura.astro
+// Investidura tras el 29-N: fechas oficiales (Real Decreto 806/2026), pasos del artículo 99 de la Constitución
+// y las cuentas con los escaños del escrutinio provisional (public/escrutinio.json). No hace previsiones.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CabeceraPagina from '../components/CabeceraPagina.astro';
+import Faq from '../components/Faq.astro';
+import Autor from '../components/Autor.astro';
+import AdSlot from '../components/AdSlot.astro';
+import Fuente from '../components/Fuente.astro';
+import { ELECCION } from '../lib/datos';
+import { PARTIDOS } from '../lib/partidos';
+import { existsSync, readFileSync } from 'node:fs';
+
+const rutaJson = `${process.cwd()}/public/escrutinio.json`;
+const esc = existsSync(rutaJson) ? JSON.parse(readFileSync(rutaJson, 'utf8')) : null;
+const filas: { id: string; siglas: string; escanos: number }[] = (esc?.total?.partidos ?? []).filter((x: any) => x.escanos > 0);
+const info = Object.fromEntries(PARTIDOS.map((p) => [p.slug, { siglas: p.siglas, color: p.color }]));
+const NOMBRES_OTROS: Record<string, string> = {
+  'otros:ADELANTE ANDALUCÍA': 'Adelante Andalucía',
+  'otros:COMPROMIS-EUPV-PODEM-ERPV': 'Compromís-EUPV-Podem',
+};
+const nombre = (x: { id: string; siglas: string }) => info[x.id]?.siglas ?? NOMBRES_OTROS[x.id] ?? x.siglas;
+const color = (x: { id: string }) => info[x.id]?.color ?? '#94a3b8';
+const esc_ = (id: string) => filas.find((x) => x.id === id)?.escanos ?? 0;
+const suma = (ids: string[]) => ids.reduce((s, id) => s + esc_(id), 0);
+const TOTAL = 350;
+const MAYORIA = 176;
+
+const pp = esc_('pp');
+const vox = esc_('vox');
+const upn = esc_('upn-pp');
+const ppUpn = pp + upn;
+const derecha = ppUpn + vox;
+const resto = TOTAL - derecha;
+// Los partidos que votaron sí a Sánchez en 2023, con sus escaños de 2026 (Frente Amplio y Podemos iban dentro de Sumar).
+const IDS_2023_SANCHEZ = ['psoe', 'frente-amplio', 'podemos', 'erc', 'junts', 'eh-bildu', 'pnv', 'bng', 'coalicion-canaria'];
+const sanchez2023 = suma(IDS_2023_SANCHEZ);
+const sinPpNiVox = TOTAL - ppUpn - vox;
+const ppMasPsoe = ppUpn + esc_('psoe');
+
+const combinaciones = [
+  { nombre: 'PP + VOX + UPN', escanos: derecha },
+  { nombre: 'PP + PSOE + UPN', escanos: ppMasPsoe },
+  { nombre: 'Los partidos que votaron sí a Sánchez en 2023', escanos: sanchez2023 },
+  { nombre: 'Todos menos PP, VOX y UPN', escanos: sinPpNiVox },
+  { nombre: 'PP + UPN solos', escanos: ppUpn },
+];
+
+const fmtFecha = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
+const actualizado = esc?.actualizado ? fmtFecha(esc.actualizado) : '';
+
+const title = 'Investidura 2026: fechas, votaciones y quién suma 176';
+const heading = 'Investidura tras el 29-N: fechas y cuentas';
+const description = `Cortes el 23 de diciembre a las 10:00, cómo se vota la investidura y quién suma 176 con los escaños del 29-N: PP + VOX + UPN, ${derecha}.`;
+
+const preguntas = [
+  {
+    q: '¿Cuándo es la investidura del nuevo presidente?',
+    a: `A 9 de diciembre de 2026 no tiene fecha oficial. Lo único fijado es que el Congreso y el Senado nuevos se constituyen el miércoles 23 de diciembre a las 10:00 (Real Decreto 806/2026). Después el Rey hace la ronda de consultas, propone un candidato y quien presida el Congreso fija el debate. La Constitución no pone plazo para esos pasos.`,
+  },
+  {
+    q: '¿Cuántos votos hacen falta para la investidura?',
+    a: `En la primera votación, mayoría absoluta: ${MAYORIA} síes de ${TOTAL}. Si no se consigue, 48 horas después se vota otra vez y basta con más síes que noes; las abstenciones no cuentan ni a favor ni en contra.`,
+  },
+  {
+    q: '¿PP y VOX suman mayoría absoluta?',
+    a: `Con los escaños del escrutinio provisional, PP (${pp}), VOX (${vox}) y UPN, que se presentó con el PP en Navarra (${upn}), suman ${derecha}: ${derecha - MAYORIA} más de los ${MAYORIA} de la mayoría absoluta. El resto de la Cámara suma ${resto}.`,
+  },
+  {
+    q: '¿Qué pasa si nadie consigue ser investido?',
+    a: 'El Rey puede proponer otros candidatos. Si pasan dos meses desde la primera votación de investidura y nadie ha obtenido la confianza del Congreso, el Rey disuelve las Cortes y se convocan elecciones nuevas, con el refrendo de quien presida el Congreso (artículo 99.5 de la Constitución).',
+  },
+  {
+    q: '¿Qué pasa el 23 de diciembre?',
+    a: 'Es la sesión constitutiva: los diputados y senadores electos acreditan su escaño, se elige la Mesa de cada Cámara (presidencia, vicepresidencias y secretarías) y cada diputado y senador jura o promete acatar la Constitución. Quien salga presidente del Congreso es quien luego fija la fecha del debate de investidura.',
+  },
+];
+---
+
+<BaseLayout title={title} heading={heading} description={description} breadcrumbs={[{ name: 'Investidura' }]}>
+  <CabeceraPagina titulo={heading} breadcrumbs={[{ name: 'Investidura' }]} etiqueta="Después del 29-N">
+    <p>
+      Las nuevas Cortes se reúnen el <strong>miércoles 23 de diciembre a las 10:00</strong>. A partir de ahí empieza el camino hacia la investidura.
+      Con los escaños del escrutinio provisional, <strong>PP, VOX y UPN suman {derecha}</strong>, por encima de los {MAYORIA} de la mayoría absoluta.
+    </p>
+  </CabeceraPagina>
+
+  <div class="mx-auto max-w-4xl space-y-12 px-4 py-10 sm:px-6">
+    <section class="max-w-3xl space-y-4">
+      <h2 class="text-2xl font-bold tracking-tight text-slate-900">Las fechas</h2>
+      <ol class="relative space-y-6 border-l-2 border-slate-200 pl-6">
+        <li class="relative">
+          <span class="absolute -left-[33px] top-1.5 h-4 w-4 rounded-full bg-amber-400 ring-4 ring-white"></span>
+          <p class="text-sm font-semibold text-indigo-700">Miércoles 23 de diciembre de 2026, 10:00</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">Se constituyen el Congreso y el Senado</h3>
+          <p class="mt-1 text-slate-600">Fecha fijada en el <a href={ELECCION.decreto.boe} rel="noopener" target="_blank" class="font-semibold text-indigo-700 hover:underline">{ELECCION.decreto.nombre}</a>. Se elige la Mesa de cada Cámara.</p>
+        </li>
+        <li class="relative">
+          <span class="absolute -left-[33px] top-1.5 h-4 w-4 rounded-full bg-indigo-600 ring-4 ring-white"></span>
+          <p class="text-sm font-semibold text-indigo-700">Sin fecha oficial (a 9 de diciembre)</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">Ronda de consultas del Rey</h3>
+          <p class="mt-1 text-slate-600">El Rey recibe a los representantes de los grupos con escaño y después propone un candidato a la presidencia del Gobierno, a través de quien presida el Congreso. La Constitución no fija plazo.</p>
+        </li>
+        <li class="relative">
+          <span class="absolute -left-[33px] top-1.5 h-4 w-4 rounded-full bg-indigo-600 ring-4 ring-white"></span>
+          <p class="text-sm font-semibold text-indigo-700">Sin fecha oficial (a 9 de diciembre)</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">Debate y primera votación de investidura</h3>
+          <p class="mt-1 text-slate-600">
+            La fecha la pone la presidencia del Congreso. Alberto Núñez Feijóo dijo el 6 de diciembre que ve «muy difícil» una investidura antes de Reyes, por las fiestas
+            (<a href="https://www.infobae.com/america/agencias/2026/12/06/feijoo-ve-muy-dificil-que-haya-investidura-antes-de-reyes-dadas-las-fiestas-navidenas/" rel="noopener" target="_blank" class="font-semibold text-indigo-700 hover:underline">EFE en Infobae</a>).
+          </p>
+        </li>
+        <li class="relative">
+          <span class="absolute -left-[33px] top-1.5 h-4 w-4 rounded-full bg-indigo-600 ring-4 ring-white"></span>
+          <p class="text-sm font-semibold text-indigo-700">48 horas después de la primera</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">Segunda votación, si hace falta</h3>
+          <p class="mt-1 text-slate-600">Basta con más síes que noes.</p>
+        </li>
+        <li class="relative">
+          <span class="absolute -left-[33px] top-1.5 h-4 w-4 rounded-full bg-slate-300 ring-4 ring-white"></span>
+          <p class="text-sm font-semibold text-indigo-700">2 meses después de la primera votación</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">Si nadie sale investido, elecciones nuevas</h3>
+          <p class="mt-1 text-slate-600">El Rey disuelve las Cortes y se convocan elecciones (artículo 99.5 de la Constitución).</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="max-w-3xl space-y-4">
+      <h2 class="text-2xl font-bold tracking-tight text-slate-900">Cuántos votos hacen falta</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="tarjeta">
+          <p class="text-sm font-semibold text-slate-500">Primera votación</p>
+          <p class="mt-1 text-3xl font-extrabold text-slate-900">{MAYORIA} síes</p>
+          <p class="mt-2 text-slate-600">Mayoría absoluta de los {TOTAL} diputados. Da igual cuántos voten no o se abstengan.</p>
+        </div>
+        <div class="tarjeta">
+          <p class="text-sm font-semibold text-slate-500">Segunda votación (48 horas después)</p>
+          <p class="mt-1 text-3xl font-extrabold text-slate-900">Más síes que noes</p>
+          <p class="mt-2 text-slate-600">Mayoría simple. Las abstenciones ayudan al candidato, porque no suman noes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="max-w-3xl space-y-4">
+      <h2 class="text-2xl font-bold tracking-tight text-slate-900">El Congreso que sale del 29-N</h2>
+      <p class="text-slate-600">Escaños del escrutinio provisional del Ministerio del Interior{actualizado && `, cerrado el ${actualizado}`}. El escrutinio general de las juntas electorales, con el voto desde el extranjero, puede mover algún escaño.</p>
+      <ul class="space-y-2">
+        {filas.map((x) => (
+          <li class="flex items-center gap-3">
+            <span class="w-44 shrink-0 text-sm font-semibold text-slate-800">{nombre(x)}</span>
+            <span class="h-4 rounded" style={`width:${Math.max(2, (x.escanos / pp) * 60)}%;background:${color(x)}`}></span>
+            <span class="text-sm font-bold text-slate-900">{x.escanos}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <AdSlot />
+
+    <section class="max-w-3xl space-y-4">
+      <h2 class="text-2xl font-bold tracking-tight text-slate-900">Las cuentas: quién llega a {MAYORIA}</h2>
+      <p class="text-slate-600">Solo son sumas de escaños: no dicen qué va a votar cada partido.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500">
+              <th class="py-2 pr-4 font-semibold">Combinación</th>
+              <th class="py-2 pr-4 font-semibold">Escaños</th>
+              <th class="py-2 font-semibold">¿Llega a {MAYORIA}?</th>
+            </tr>
+          </thead>
+          <tbody>
+            {combinaciones.map((c) => (
+              <tr class="border-b border-slate-100">
+                <td class="py-2 pr-4 text-slate-800">{c.nombre}</td>
+                <td class="py-2 pr-4 font-bold text-slate-900">{c.escanos}</td>
+                <td class="py-2">{c.escanos >= MAYORIA ? `Sí (+${c.escanos - MAYORIA})` : `No (faltan ${MAYORIA - c.escanos})`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul class="list-disc space-y-2 pl-5 text-slate-700">
+        <li><strong>Con los síes de PP, VOX y UPN</strong> ({derecha}), un candidato sale investido en la primera votación, aunque el resto ({resto}) vote no.</li>
+        <li><strong>Si VOX se abstiene</strong> y todos los demás votan no, PP y UPN tendrían {ppUpn} síes frente a {resto} noes: no saldría ni en la segunda votación.</li>
+        <li><strong>Los partidos que apoyaron a Sánchez en 2023</strong> suman ahora {sanchez2023}, {MAYORIA - sanchez2023} menos de la mayoría absoluta, y todos los que no son PP, VOX ni UPN suman {sinPpNiVox}: menos que los {derecha} de PP, VOX y UPN, así que tampoco ganarían una segunda votación si esos tres votan no.</li>
+      </ul>
+      <p><a href="/pactos" class="font-semibold text-indigo-700 hover:underline">Prueba tú otras combinaciones en la calculadora de pactos →</a></p>
+    </section>
+
+    <Faq preguntas={preguntas} />
+
+    <Fuente revisado="9 de diciembre de 2026">
+      Fuentes: <a href={ELECCION.decreto.boe} rel="noopener" target="_blank">{ELECCION.decreto.nombre}</a> (fecha de las Cortes),
+      <a href="https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229#a99" rel="noopener" target="_blank">artículo 99 de la Constitución</a>,
+      escrutinio provisional del Ministerio del Interior (<a href="/resultados-29n">resultados del 29-N</a>).
+      Las fechas de consultas e investidura se añaden cuando sean oficiales.
+    </Fuente>
+    <Autor />
+  </div>
+</BaseLayout>

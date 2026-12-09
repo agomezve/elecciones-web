@@ -115,7 +115,7 @@ export const CALENDARIO: Hito[] = [
   { fecha: '2026-11-27', limite: '2026-11-28T00:00:00+01:00', titulo: 'Fin de la campaña', texto: 'La campaña termina a las 24:00 del viernes 27.' },
   { fecha: '2026-11-28', limite: '2026-11-29T00:00:00+01:00', titulo: 'Jornada de reflexión', texto: 'Sábado sin actos de campaña ni petición de voto.' },
   { fecha: '2026-11-29', limite: '2026-11-29T20:00:00+01:00', titulo: 'Día de las elecciones', texto: 'Los colegios abren de 9:00 a 20:00. Después empieza el recuento.', href: '/donde-voto-y-que-llevar', clave: true },
-  { fecha: '2026-12-23', limite: '2026-12-23T10:00:00+01:00', titulo: 'Se constituyen las Cortes', texto: 'El Congreso y el Senado nuevos se reúnen a las 10:00 del miércoles 23 de diciembre.' },
+  { fecha: '2026-12-23', limite: '2026-12-23T10:00:00+01:00', titulo: 'Se constituyen las Cortes', texto: 'El Congreso y el Senado nuevos se reúnen a las 10:00 del miércoles 23 de diciembre.', href: '/investidura' },
 ];
 
 // ─── Formato ────────────────────────────────────────────────────────────────────

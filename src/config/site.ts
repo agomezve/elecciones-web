@@ -237,6 +237,7 @@ export const HERRAMIENTAS = [
   { href: '/voto-por-correo', titulo: 'Voto por correo', texto: 'Plazos, pasos y qué pasa si lo pides y luego quieres votar en persona.', icono: 'sobre' },
   { href: '/provincias', titulo: 'Candidatos de tu provincia', texto: 'Todas las listas al Congreso proclamadas en el BOE, nombre a nombre.', icono: 'mapa' },
   { href: '/senado', titulo: 'Cómo se vota al Senado', texto: 'Cuántos candidatos puedes marcar y todos los candidatos de tu provincia.', icono: 'papeleta' },
+  { href: '/investidura', titulo: 'Investidura: fechas y cuentas', texto: 'Cortes el 23-D, cómo se vota la investidura y quién suma 176 con los escaños del 29-N.', icono: 'calendario' },
   { href: '/pactos', titulo: 'Calculadora de pactos', texto: 'Suma escaños y comprueba qué combinaciones llegan a 176.', icono: 'pacto' },
   { href: '/simulador-dhondt', titulo: 'Simulador D\'Hondt', texto: 'Pon votos en tu provincia y mira cómo se reparten los escaños.', icono: 'grafica' },
   { href: '/cuanto-vale-tu-voto', titulo: '¿Cuánto vale tu voto?', texto: 'Electores por escaño en cada provincia: de Soria a Madrid.', icono: 'balanza' },

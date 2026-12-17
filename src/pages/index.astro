@@ -23,8 +23,8 @@ const veces = (electoresPorEscano(madrid) / electoresPorEscano(soria)).toLocaleS
 
 const todasPreguntas = [
   {
-    q: '¿Cuándo son las elecciones generales?',
-    a: 'El domingo 29 de noviembre de 2026. Los colegios electorales abren de 9:00 a 20:00. Las convocó el Real Decreto 806/2026, publicado en el BOE el 6 de octubre.',
+    q: POST_ELECCIONES ? '¿Cuándo fueron las elecciones generales?' : '¿Cuándo son las elecciones generales?',
+    a: POST_ELECCIONES ? 'El domingo 29 de noviembre de 2026, convocadas por el Real Decreto 806/2026 (BOE del 6 de octubre). Las nuevas Cortes ' + (Date.now() < Date.parse('2026-12-23T12:00:00+01:00') ? 'se constituyen' : 'se constituyeron') + ' el 23 de diciembre y después llega el debate de investidura.' : 'El domingo 29 de noviembre de 2026. Los colegios electorales abren de 9:00 a 20:00. Las convocó el Real Decreto 806/2026, publicado en el BOE el 6 de octubre.',
   },
   {
     q: '¿Hasta cuándo puedo pedir el voto por correo?',
@@ -222,7 +222,7 @@ const preguntas = POST_ELECCIONES ? todasPreguntas.filter((p) => !CERRADAS.some(
   <!-- Herramientas -->
   <section class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
     <p class="text-sm font-semibold uppercase tracking-wider text-indigo-700">Herramientas y guías</p>
-    <h2 class="mt-1 text-3xl font-extrabold tracking-tight">Todo lo que necesitas antes del domingo 29</h2>
+    <h2 class="mt-1 text-3xl font-extrabold tracking-tight">{POST_ELECCIONES ? 'Para entender el resultado y lo que viene' : 'Todo lo que necesitas antes del domingo 29'}</h2>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {
         HERRAMIENTAS.map((h) => (
